@@ -1,0 +1,157 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #080d19;
+  --card: #111b2d;
+  --card-elevated: #16233a;
+  --border: rgba(245, 247, 251, 0.08);
+  --primary: #2878ff;
+  --button: #1d63e0;
+  --live: #b7f34a;
+  --text: #f5f7fb;
+  --muted: #8995a8;
+  --wicket: #ff5263;
+  --four: #6ba6ff;
+  --six: #ffbe55;
+  --success: #3ddc84;
+  --warning: #ffb020;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-primary: var(--primary);
+  --color-button: var(--button);
+  --color-live: var(--live);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-wicket: var(--wicket);
+  --color-four: var(--four);
+  --color-six: var(--six);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --font-sans: var(--font-inter), "Inter", Arial, sans-serif;
+  --font-display: var(--font-space-grotesk), "Space Grotesk", Arial, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-inter), "Inter", Arial, sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Stadium radial glow backdrop */
+.stadium-bg {
+  background-color: #080d19;
+  background-image:
+    radial-gradient(ellipse 80% 42% at 50% -10%, rgba(40, 120, 255, 0.22), transparent 65%),
+    radial-gradient(ellipse 50% 25% at 88% 8%, rgba(183, 243, 74, 0.08), transparent 65%);
+}
+
+.kb-card {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.kb-btn-primary {
+  background-color: var(--button);
+  color: #f5f7fb;
+  border-radius: 12px;
+  min-height: 44px;
+  font-weight: 600;
+  transition: background-color 150ms ease, transform 120ms ease;
+}
+
+.kb-btn-primary:hover:not(:disabled) {
+  background-color: var(--primary);
+}
+
+.kb-btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.kb-btn-secondary {
+  background-color: rgba(245, 247, 251, 0.06);
+  border: 1px solid rgba(245, 247, 251, 0.14);
+  color: #f5f7fb;
+  border-radius: 12px;
+  min-height: 44px;
+  font-weight: 600;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.kb-btn-secondary:hover:not(:disabled) {
+  background-color: rgba(245, 247, 251, 0.11);
+  border-color: rgba(245, 247, 251, 0.24);
+}
+
+.tabular-score {
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.font-display {
+  font-family: var(--font-space-grotesk), "Space Grotesk", Arial, sans-serif;
+}
+
+/* Visible accessible focus rings */
+:focus-visible {
+  outline: 2px solid var(--live);
+  outline-offset: 2px;
+}
+
+@keyframes scorePulse {
+  0% {
+    transform: scale(1.06);
+    color: var(--live);
+  }
+  100% {
+    transform: scale(1);
+    color: var(--text);
+  }
+}
+
+.score-pulse {
+  animation: scorePulse 420ms ease-out;
+}
+
+@keyframes liveDot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.86);
+  }
+}
+
+.live-dot {
+  animation: liveDot 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .score-pulse,
+  .live-dot {
+    animation: none !important;
+  }
+  * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Hide scrollbars nicely for horizontal tab strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
