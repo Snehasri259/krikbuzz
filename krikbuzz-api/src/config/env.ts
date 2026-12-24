@@ -16,7 +16,7 @@ const EnvSchema = z.object({
   GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
   GEMINI_DAILY_QUOTA: z.coerce.number().int().min(1).max(100000).default(200),
   GROQ_API_KEY: z.string().optional().default(''),
-  GROQ_MODEL: z.string().default('llama-3.1-8b-instant'),
+  GROQ_MODEL: z.string().default('openai/gpt-oss-20b'),
   ADMIN_EMAIL: z.string().email().optional().or(z.literal('')).default(''),
   ADMIN_PASSWORD: z.string().min(8).max(72).optional().or(z.literal('')).default(''),
   SIMULATOR_INTERVAL_MS: z.coerce.number().int().min(50).max(60000).default(2800),

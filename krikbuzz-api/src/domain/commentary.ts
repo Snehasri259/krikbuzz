@@ -189,7 +189,7 @@ export class AiClient {
             model: this.config.groqModel,
             messages: [{ role: 'user', content: prompt }],
             temperature: 0.4,
-            max_tokens: 2048
+            max_tokens: 4096
           }),
           signal: controller.signal
         });
