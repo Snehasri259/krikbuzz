@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.log
+.env
+.env.local
+.env.*.local
+!.env.example
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+krikbuzz-api/prisma/*.db
+krikbuzz-api/prisma/*.db-journal

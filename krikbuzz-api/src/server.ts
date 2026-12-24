@@ -1,0 +1,74 @@
+import http from 'http';
+import { loadEnv } from './config/env';
+import { AiClient } from './domain/commentary';
+import { InMemoryStore } from './lib/memoryStore';
+import { PrismaStore } from './lib/prismaStore';
+import { seedMatchesAndSimulator } from './lib/seedData';
+import { AppStore } from './lib/store';
+import { AuthService } from './services/authService';
+import { MatchService } from './services/matchService';
+import { MatchSimulator } from './services/simulator';
+import { WsHub } from './services/wsHub';
+import { createApp } from './app';
+
+async function bootstrap() {
+  const env = loadEnv();
+
+  const store: AppStore =
+    env.USE_IN_MEMORY_STORE || !env.DATABASE_URL
+      ? new InMemoryStore()
+      : new PrismaStore(env.DATABASE_URL);
+
+  if (store instanceof InMemoryStore && env.NODE_ENV === 'production') {
+    throw new Error('Cannot use in-memory store in production.');
+  }
+
+  await store.init();
+  await seedMatchesAndSimulator(store, env.SIMULATOR_AUTOSTART);
+
+  const authService = new AuthService(store, env.JWT_SECRET);
+  await authService.seedAdminIfConfigured(env.ADMIN_EMAIL, env.ADMIN_PASSWORD);
+
+  const aiClient = new AiClient({
+    geminiApiKey: env.GEMINI_API_KEY,
+    geminiModel: env.GEMINI_MODEL,
+    geminiDailyQuota: env.GEMINI_DAILY_QUOTA,
+    groqApiKey: env.GROQ_API_KEY,
+    groqModel: env.GROQ_MODEL
+  });
+
+  const wsHub = new WsHub(store);
+  const simulator = new MatchSimulator(store, wsHub, aiClient, 'demo', env.SIMULATOR_INTERVAL_MS);
+  const matchService = new MatchService(store, wsHub, aiClient);
+
+  const { app } = createApp({ env, store, authService, matchService, simulator });
+  const server = http.createServer(app);
+  wsHub.attach(server);
+
+  await simulator.resumeFromPersistedState();
+
+  server.listen(env.PORT, () => {
+    console.log(
+      `[krikbuzz-api] listening on :${env.PORT} | store=${
+        store instanceof PrismaStore ? 'postgres' : 'memory'
+      } | simRunning=${simulator.isRunning()}`
+    );
+  });
+
+  const shutdown = async () => {
+    console.log('[krikbuzz-api] shutting down...');
+    await simulator.stop(false).catch(() => undefined);
+    await wsHub.close();
+    server.close();
+    await store.close();
+    process.exit(0);
+  };
+
+  process.on('SIGINT', () => void shutdown());
+  process.on('SIGTERM', () => void shutdown());
+}
+
+bootstrap().catch((err) => {
+  console.error('[krikbuzz-api] failed to start:', err);
+  process.exit(1);
+});

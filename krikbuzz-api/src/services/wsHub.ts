@@ -1,0 +1,330 @@
+import http from 'http';
+import { URL } from 'url';
+import { WebSocket, WebSocketServer } from 'ws';
+import { BallRecord, ChatMessageRecord, LeaderboardEntry } from '../domain/types';
+import { computeRunRate, formatOvers } from '../domain/cricket';
+import { AppStore } from '../lib/store';
+
+export interface WsBallEvent {
+  type: 'ball';
+  matchId: string;
+  seq: number;
+  cycle: number;
+  innings: number;
+  over: number;
+  ballInOver: number;
+  legal: boolean;
+  runsBat: number;
+  extrasRuns: number;
+  extraType: string | null;
+  totalRuns: number;
+  isWicket: boolean;
+  wicketType: string | null;
+  batter: string;
+  nonStriker: string;
+  bowler: string;
+  dismissed: string | null;
+  teamBatting: string;
+  scoreRuns: number;
+  scoreWickets: number;
+  scoreLegalBalls: number;
+  overs: string;
+  runRate: number;
+  commentary: string;
+  commentarySource: string;
+  replayed?: boolean;
+  createdAt: string;
+}
+
+export function serializeBallEvent(ball: BallRecord, replayed = false): WsBallEvent {
+  return {
+    type: 'ball',
+    matchId: ball.matchId,
+    seq: ball.seq,
+    cycle: ball.cycle,
+    innings: ball.innings,
+    over: ball.over,
+    ballInOver: ball.ballInOver,
+    legal: ball.legal,
+    runsBat: ball.runsBat,
+    extrasRuns: ball.extrasRuns,
+    extraType: ball.extraType,
+    totalRuns: ball.totalRuns,
+    isWicket: ball.isWicket,
+    wicketType: ball.wicketType,
+    batter: ball.batter,
+    nonStriker: ball.nonStriker,
+    bowler: ball.bowler,
+    dismissed: ball.dismissed,
+    teamBatting: ball.teamBatting,
+    scoreRuns: ball.scoreRuns,
+    scoreWickets: ball.scoreWickets,
+    scoreLegalBalls: ball.scoreLegalBalls,
+    overs: formatOvers(ball.scoreLegalBalls),
+    runRate: computeRunRate(ball.scoreRuns, ball.scoreLegalBalls),
+    commentary: ball.commentary,
+    commentarySource: ball.commentarySource,
+    ...(replayed ? { replayed: true } : {}),
+    createdAt: ball.createdAt.toISOString()
+  };
+}
+
+interface ClientSession {
+  ws: WebSocket;
+  matchId: string;
+  buffering: boolean;
+  buffer: WsBallEvent[];
+  lastSentSeq: number;
+  isAlive: boolean;
+}
+
+export class WsHub {
+  private wss: WebSocketServer | null = null;
+  private rooms = new Map<string, Set<ClientSession>>();
+  private pingInterval: NodeJS.Timeout | null = null;
+
+  constructor(private readonly store: AppStore) {}
+
+  attach(server: http.Server): void {
+    this.wss = new WebSocketServer({
+      server,
+      path: '/ws',
+      maxPayload: 16 * 1024
+    });
+
+    this.wss.on('connection', (ws, req) => {
+      void this.handleConnection(ws, req);
+    });
+
+    // Keepalive ping/pong every 25s
+    this.pingInterval = setInterval(() => {
+      for (const room of this.rooms.values()) {
+        for (const client of room) {
+          if (!client.isAlive) {
+            client.ws.terminate();
+            continue;
+          }
+          client.isAlive = false;
+          if (client.ws.readyState === WebSocket.OPEN) {
+            client.ws.ping();
+          }
+        }
+      }
+    }, 25000);
+    this.pingInterval.unref();
+  }
+
+  private async handleConnection(ws: WebSocket, req: http.IncomingMessage): Promise<void> {
+    let matchId = 'demo';
+    let sinceSeq = 0;
+
+    try {
+      const url = new URL(req.url ?? '/ws', 'http://localhost');
+      const m = url.searchParams.get('matchId');
+      if (m && m.trim().length > 0 && m.length <= 64) {
+        matchId = m.trim();
+      }
+      const s = url.searchParams.get('since');
+      if (s !== null) {
+        const parsed = Number.parseInt(s, 10);
+        if (Number.isFinite(parsed) && parsed >= 0) {
+          sinceSeq = parsed;
+        }
+      }
+    } catch {
+      ws.close(1008, 'Invalid connection URL');
+      return;
+    }
+
+    const session: ClientSession = {
+      ws,
+      matchId,
+      buffering: true,
+      buffer: [],
+      lastSentSeq: sinceSeq,
+      isAlive: true
+    };
+
+    let room = this.rooms.get(matchId);
+    if (!room) {
+      room = new Set();
+      this.rooms.set(matchId, room);
+    }
+    room.add(session);
+
+    ws.on('pong', () => {
+      session.isAlive = true;
+    });
+
+    ws.on('close', () => {
+      const r = this.rooms.get(matchId);
+      if (r) {
+        r.delete(session);
+        if (r.size === 0) this.rooms.delete(matchId);
+      }
+    });
+
+    ws.on('error', () => {
+      // Handled by close event
+    });
+
+    ws.on('message', (raw) => {
+      try {
+        const parsed = JSON.parse(raw.toString()) as { type?: string };
+        if (parsed.type === 'ping') {
+          this.sendJson(ws, { type: 'pong', ts: Date.now() });
+        }
+      } catch {
+        // Ignore malformed client frames
+      }
+    });
+
+    try {
+      // Replay protocol:
+      // 1) Client is ALREADY in buffering mode so any concurrent broadcastBall goes into session.buffer.
+      // 2) Fetch all stored balls with seq > sinceSeq in ascending order.
+      //    If client connects fresh with no ?since param, still replay from sinceSeq=0?
+      //    Yes, spec says: WS /ws?matchId=<id>&since=<seq> sends stored balls with seq > since.
+      //    To avoid huge burst for initial fresh clients that pass no since, cap per batch at 500.
+      const missedBalls = await this.store.getBallsSince(matchId, sinceSeq, 1000);
+
+      for (const ball of missedBalls) {
+        if (ws.readyState !== WebSocket.OPEN) return;
+        if (ball.seq > session.lastSentSeq) {
+          this.sendJson(ws, serializeBallEvent(ball, true));
+          session.lastSentSeq = ball.seq;
+        }
+      }
+
+      // 3) Flush buffered live events skipping duplicates (seq <= lastSentSeq)
+      while (session.buffer.length > 0) {
+        const queued = session.buffer.shift()!;
+        if (ws.readyState !== WebSocket.OPEN) return;
+        if (queued.seq > session.lastSentSeq) {
+          this.sendJson(ws, queued);
+          session.lastSentSeq = queued.seq;
+        }
+      }
+
+      // 4) Switch client to live streaming mode and announce ready
+      session.buffering = false;
+      this.sendJson(ws, {
+        type: 'ready',
+        matchId,
+        lastSentSeq: session.lastSentSeq,
+        replayedCount: missedBalls.length
+      });
+    } catch {
+      session.buffering = false;
+      this.sendJson(ws, { type: 'error', message: 'Failed to replay missed deliveries.' });
+    }
+  }
+
+  private sendJson(ws: WebSocket, payload: unknown): void {
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(payload));
+    }
+  }
+
+  broadcastBall(ball: BallRecord, extraMeta?: { summaryText?: string; target?: number | null; overCompleted?: boolean; overRuns?: number; inningsEnded?: boolean; matchEnded?: boolean }): void {
+    const room = this.rooms.get(ball.matchId);
+    if (!room || room.size === 0) return;
+
+    const event = serializeBallEvent(ball, false);
+    const encoded = JSON.stringify(event);
+
+    for (const session of room) {
+      if (session.ws.readyState !== WebSocket.OPEN) continue;
+      if (session.buffering) {
+        session.buffer.push(event);
+      } else if (event.seq > session.lastSentSeq) {
+        session.ws.send(encoded);
+        session.lastSentSeq = event.seq;
+      }
+    }
+
+    if (extraMeta && (extraMeta.overCompleted || extraMeta.inningsEnded || extraMeta.matchEnded)) {
+      this.broadcastJson(ball.matchId, {
+        type: 'milestone',
+        matchId: ball.matchId,
+        seq: ball.seq,
+        over: ball.over,
+        innings: ball.innings,
+        overCompleted: Boolean(extraMeta.overCompleted),
+        overRuns: extraMeta.overRuns ?? null,
+        inningsEnded: Boolean(extraMeta.inningsEnded),
+        matchEnded: Boolean(extraMeta.matchEnded),
+        summaryText: extraMeta.summaryText ?? '',
+        target: extraMeta.target ?? null
+      });
+    }
+  }
+
+  broadcastChat(matchId: string, message: ChatMessageRecord): void {
+    this.broadcastJson(matchId, {
+      type: 'chat',
+      matchId,
+      message: {
+        id: message.id,
+        matchId: message.matchId,
+        userId: message.userId,
+        userName: message.userName,
+        userRole: message.userRole,
+        text: message.text,
+        createdAt: message.createdAt.toISOString()
+      }
+    });
+  }
+
+  broadcastLeaderboard(matchId: string, leaderboard: LeaderboardEntry[]): void {
+    this.broadcastJson(matchId, {
+      type: 'leaderboard',
+      matchId,
+      leaderboard
+    });
+  }
+
+  broadcastSimulatorStatus(matchId: string, status: { running: boolean; lastSeq: number; cycle: number; heartbeatAt: string }): void {
+    this.broadcastJson(matchId, {
+      type: 'simulator',
+      matchId,
+      ...status
+    });
+  }
+
+  private broadcastJson(matchId: string, payload: unknown): void {
+    const room = this.rooms.get(matchId);
+    if (!room || room.size === 0) return;
+    const encoded = JSON.stringify(payload);
+    for (const session of room) {
+      if (session.ws.readyState === WebSocket.OPEN) {
+        session.ws.send(encoded);
+      }
+    }
+  }
+
+  getConnectedCount(matchId?: string): number {
+    if (matchId) return this.rooms.get(matchId)?.size ?? 0;
+    let total = 0;
+    for (const room of this.rooms.values()) total += room.size;
+    return total;
+  }
+
+  close(): Promise<void> {
+    if (this.pingInterval) {
+      clearInterval(this.pingInterval);
+      this.pingInterval = null;
+    }
+    if (!this.wss) return Promise.resolve();
+    return new Promise((resolve) => {
+      for (const room of this.rooms.values()) {
+        for (const session of room) {
+          session.ws.terminate();
+        }
+      }
+      this.rooms.clear();
+      this.wss!.close(() => resolve());
+      this.wss = null;
+    });
+  }
+}
