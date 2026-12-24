@@ -73,13 +73,21 @@ export function TopHeader() {
               <span className="hidden sm:inline max-w-[110px] truncate">{user.name}</span>
             </Link>
           ) : (
-            <Link
-              href="/login"
-              className="kb-btn-primary inline-flex items-center gap-1.5 px-4 text-sm"
-            >
-              <LogIn className="h-4 w-4" aria-hidden="true" />
-              <span>Log in</span>
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/signup"
+                className="hidden sm:inline-flex kb-btn-secondary items-center px-3.5 text-sm"
+              >
+                Sign up
+              </Link>
+              <Link
+                href="/login"
+                className="kb-btn-primary inline-flex items-center gap-1.5 px-4 text-sm"
+              >
+                <LogIn className="h-4 w-4" aria-hidden="true" />
+                <span>Sign in</span>
+              </Link>
+            </div>
           )}
         </div>
       </div>

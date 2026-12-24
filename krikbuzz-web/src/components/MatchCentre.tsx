@@ -207,11 +207,8 @@ export function MatchCentre({
               return updated;
             });
 
-            if (ball.legal && ball.scoreLegalBalls % 6 === 0) {
-              void refreshQuietly();
-            } else if (ball.isWicket || ball.seq % 3 === 0) {
-              void refreshQuietly();
-            }
+            // Keep scorecard, batters, bowler & prediction window strictly synced to every ball
+            void refreshQuietly();
           } else if (data.type === 'milestone') {
             if (Boolean(data.overCompleted) && typeof data.over === 'number') {
               setAnnouncement(

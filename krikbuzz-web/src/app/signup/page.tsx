@@ -27,7 +27,7 @@ export default function SignupPage() {
     setSubmitting(true);
     try {
       await signup(name, email, password);
-      router.push('/match/demo');
+      router.push('/matches');
     } catch (err) {
       if (err instanceof ApiError) setError(err.message);
       else setError('Could not create account. Please try again.');
