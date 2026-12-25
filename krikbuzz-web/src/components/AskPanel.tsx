@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
-import { Bot, ShieldCheck, AlertCircle, Send } from 'lucide-react';
+import { AlertCircle, Bot, Send, ShieldCheck } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 
 interface QaItem {
@@ -34,12 +34,7 @@ export function AskPanel({ matchId }: { matchId: string }) {
     try {
       const res = await api.askMatch(matchId, trimmed);
       setHistory((prev) => [
-        {
-          id: `${Date.now()}-${Math.random()}`,
-          question: trimmed,
-          answer: res.answer,
-          refused: res.refused
-        },
+        { id: `${Date.now()}-${Math.random()}`, question: trimmed, answer: res.answer, refused: res.refused },
         ...prev
       ]);
       setQuestion('');
@@ -60,17 +55,17 @@ export function AskPanel({ matchId }: { matchId: string }) {
     <section className="kb-card p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="flex items-center gap-2 font-display text-lg font-bold text-[#F5F7FB]">
-            <Bot className="h-5 w-5 text-[#6BA6FF]" aria-hidden="true" />
+          <h3 className="flex items-center gap-2 font-display text-lg font-bold text-[#F8FAF7]">
+            <Bot className="h-5 w-5 text-[#2BC48A]" aria-hidden="true" />
             Ask the Match
           </h3>
-          <p className="mt-0.5 text-xs text-[#8995A8]">
+          <p className="mt-0.5 text-xs text-[#A3BBB2]">
             Verified answers computed directly from stored deliveries — never invents stats.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full border border-[#3DDC84]/30 bg-[#3DDC84]/10 px-2.5 py-1 text-[11px] font-semibold text-[#3DDC84]">
+        <span className="inline-flex items-center gap-1 rounded-full border border-[#087A50]/50 bg-[#087A50]/25 px-2.5 py-1 text-[11px] font-semibold text-[#2BC48A]">
           <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-          Zero Hallucination
+          Grounded AI
         </span>
       </div>
 
@@ -81,7 +76,7 @@ export function AskPanel({ matchId }: { matchId: string }) {
             type="button"
             onClick={() => void ask(q)}
             disabled={loading}
-            className="rounded-full border border-white/10 bg-[#080d19]/70 px-3 py-1.5 text-xs text-[#F5F7FB] hover:border-[#2878FF]/60 hover:bg-[#2878FF]/15 min-h-[36px]"
+            className="rounded-full border border-white/10 bg-[#081A15]/75 px-3 py-1.5 text-xs text-[#F8FAF7] hover:border-[#087A50] hover:bg-[#123D30] min-h-[36px]"
           >
             {q}
           </button>
@@ -89,9 +84,7 @@ export function AskPanel({ matchId }: { matchId: string }) {
       </div>
 
       <form onSubmit={handleSubmit} className="flex gap-2">
-        <label htmlFor="ask-input" className="sr-only">
-          Ask a question about this match
-        </label>
+        <label htmlFor="ask-input" className="sr-only">Ask a question about this match</label>
         <input
           id="ask-input"
           type="text"
@@ -99,7 +92,7 @@ export function AskPanel({ matchId }: { matchId: string }) {
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Ask about score, top scorer, run rate, last over..."
           maxLength={240}
-          className="min-h-[44px] flex-1 rounded-xl border border-white/15 bg-[#080d19] px-3.5 text-sm text-[#F5F7FB] placeholder:text-[#8995A8]/70 focus:border-[#2878FF]"
+          className="min-h-[44px] flex-1 rounded-xl border border-white/15 bg-[#081A15] px-3.5 text-sm text-[#F8FAF7] placeholder:text-[#A3BBB2]/65 focus:border-[#087A50]"
         />
         <button
           type="submit"
@@ -112,7 +105,7 @@ export function AskPanel({ matchId }: { matchId: string }) {
       </form>
 
       {error && (
-        <div role="alert" className="flex items-center gap-2 rounded-xl border border-[#FF5263]/40 bg-[#FF5263]/10 px-3 py-2 text-xs text-[#FF5263]">
+        <div role="alert" className="flex items-center gap-2 rounded-xl border border-[#F47A35]/40 bg-[#F47A35]/10 px-3 py-2 text-xs text-[#F47A35]">
           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           {error}
         </div>
@@ -120,24 +113,21 @@ export function AskPanel({ matchId }: { matchId: string }) {
 
       <div className="space-y-3" aria-live="polite">
         {history.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-white/10 p-5 text-center text-xs text-[#8995A8]">
+          <div className="rounded-xl border border-dashed border-white/10 p-5 text-center text-xs text-[#A3BBB2]">
             Tap a quick question above or ask anything verifiable about the current match.
           </div>
         ) : (
           history.map((item) => (
-            <article
-              key={item.id}
-              className="rounded-xl border border-white/10 bg-[#080d19]/60 p-3.5 space-y-1.5"
-            >
-              <div className="text-xs font-semibold text-[#6BA6FF]">Q: {item.question}</div>
-              <p className="text-sm leading-relaxed text-[#F5F7FB]">{item.answer}</p>
+            <article key={item.id} className="rounded-xl border border-white/10 bg-[#081A15]/70 p-3.5 space-y-1.5">
+              <div className="text-xs font-semibold text-[#2BC48A]">Q: {item.question}</div>
+              <p className="text-sm leading-relaxed text-[#F8FAF7]">{item.answer}</p>
               <div className="pt-1">
                 {item.refused ? (
-                  <span className="inline-flex rounded-full bg-[#FFB020]/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-[#FFB020]">
+                  <span className="inline-flex rounded-full bg-[#F47A35]/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-[#F47A35]">
                     Refused — outside match data
                   </span>
                 ) : (
-                  <span className="inline-flex rounded-full bg-[#3DDC84]/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-[#3DDC84]">
+                  <span className="inline-flex rounded-full bg-[#087A50]/25 px-2 py-0.5 text-[10px] font-semibold uppercase text-[#2BC48A]">
                     Computed from database
                   </span>
                 )}

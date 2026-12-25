@@ -11,7 +11,7 @@ export default async function MatchPage({
   const { id } = await params;
   const { tab } = await searchParams;
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="kb-app-bg min-h-screen flex flex-col pb-24 md:pb-10">
       <TopHeader />
       <MatchCentre matchId={id} initialTab={tab ?? 'feed'} />
     </div>

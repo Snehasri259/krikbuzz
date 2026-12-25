@@ -37,12 +37,202 @@ export class ServiceError extends Error {
 
 export class MatchService {
   private chatQuota = { date: todayUtcDate(), calls: 0 };
+  private announcements: Array<{
+    id: string;
+    title: string;
+    body: string;
+    kind: 'announcement' | 'wicket' | 'match_start' | 'match_result';
+    matchId?: string;
+    createdAt: string;
+  }> = [];
 
   constructor(
     private readonly store: AppStore,
     private readonly wsHub: WsHub,
     private readonly aiClient: AiClient
   ) {}
+
+  async getGlobalLeaderboard() {
+    return this.store.getGlobalLeaderboard(50);
+  }
+
+  async getAdminOverview() {
+    const counts = await this.store.getAdminOverviewCounts();
+    const recentChat = await this.store.listAllChatMessages(undefined, 10);
+    return {
+      ...counts,
+      connectedClients: this.wsHub.getConnectedCount(),
+      recentChat: recentChat.map(serializeChat)
+    };
+  }
+
+  async createMatch(input: {
+    id: string;
+    title: string;
+    shortTitle: string;
+    venue: string;
+    format: string;
+    status: MatchStatus;
+    simulated: boolean;
+    teamAName: string;
+    teamAShort: string;
+    teamBName: string;
+    teamBShort: string;
+    tossText: string;
+    startTime: Date;
+    summaryText: string;
+    target: number | null;
+  }) {
+    const existing = await this.store.getMatchById(input.id);
+    if (existing) throw new ServiceError('A match with that ID already exists.', 409);
+    const created = await this.store.upsertMatch({
+      ...input,
+      currentCycle: 1,
+      currentInnings: 1,
+      runs: 0,
+      wickets: 0,
+      legalBalls: 0
+    });
+    return this.serializeMatch(created);
+  }
+
+  async updateMatch(
+    id: string,
+    patch: Partial<{
+      title: string;
+      shortTitle: string;
+      venue: string;
+      format: string;
+      status: MatchStatus;
+      simulated: boolean;
+      teamAName: string;
+      teamAShort: string;
+      teamBName: string;
+      teamBShort: string;
+      tossText: string;
+      startTime: Date;
+      summaryText: string;
+      currentInnings: number;
+      target: number | null;
+    }>
+  ) {
+    try {
+      const updated = await this.store.updateMatch(id, patch);
+      return this.serializeMatch(updated);
+    } catch (err) {
+      if (err instanceof StoreError && err.code === 'NOT_FOUND') {
+        throw new ServiceError('Match not found.', 404);
+      }
+      throw err;
+    }
+  }
+
+  async deleteMatch(id: string) {
+    if (id === 'demo') {
+      throw new ServiceError('The core "demo" match cannot be deleted.', 400);
+    }
+    try {
+      await this.store.deleteMatch(id);
+    } catch (err) {
+      if (err instanceof StoreError && err.code === 'NOT_FOUND') {
+        throw new ServiceError('Match not found.', 404);
+      }
+      throw err;
+    }
+  }
+
+  async recordManualScore(
+    matchId: string,
+    input: {
+      innings: number;
+      runsBat: number;
+      extrasRuns: number;
+      extraType: 'wide' | 'noball' | null;
+      isWicket: boolean;
+      wicketType: 'bowled' | 'caught' | 'lbw' | 'run out' | 'stumped' | null;
+      batter: string;
+      nonStriker: string;
+      bowler: string;
+      dismissed: string | null;
+      teamBatting: string;
+      commentary: string;
+      summaryText?: string;
+    }
+  ) {
+    try {
+      const { ball, match } = await this.store.recordManualBall({ matchId, ...input });
+      this.wsHub.broadcastBall(ball, { summaryText: match.summaryText, target: match.target });
+      return {
+        ball: serializeBallEvent(ball, false),
+        match: this.serializeMatch(match)
+      };
+    } catch (err) {
+      if (err instanceof StoreError && err.code === 'NOT_FOUND') {
+        throw new ServiceError('Match not found.', 404);
+      }
+      throw err;
+    }
+  }
+
+  async listChatForAdmin(matchId?: string) {
+    const rows = await this.store.listAllChatMessages(matchId, 100);
+    return rows.map(serializeChat);
+  }
+
+  async deleteChatMessage(id: string) {
+    try {
+      const deleted = await this.store.deleteChatMessage(id);
+      this.wsHub.broadcastChatDeleted(deleted.matchId, deleted.id);
+      return serializeChat(deleted);
+    } catch (err) {
+      if (err instanceof StoreError && err.code === 'NOT_FOUND') {
+        throw new ServiceError('Chat message not found.', 404);
+      }
+      throw err;
+    }
+  }
+
+  publishAnnouncement(input: {
+    title: string;
+    body: string;
+    kind: 'announcement' | 'wicket' | 'match_start' | 'match_result';
+    matchId?: string;
+  }) {
+    const note = {
+      id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      title: input.title,
+      body: input.body,
+      kind: input.kind,
+      matchId: input.matchId,
+      createdAt: new Date().toISOString()
+    };
+    this.announcements.unshift(note);
+    if (this.announcements.length > 30) this.announcements.length = 30;
+    this.wsHub.broadcastAnnouncement(note);
+    return note;
+  }
+
+  async getNotifications() {
+    const keyBalls = await this.store.getRecentKeyBalls(15);
+    const events = keyBalls.map((b) => ({
+      id: `ball-${b.id}`,
+      kind: b.isWicket ? ('wicket' as const) : ('boundary' as const),
+      title: b.isWicket
+        ? `WICKET! ${b.dismissed ?? b.batter} (${b.wicketType ?? 'out'})`
+        : b.runsBat === 6
+          ? `SIX! ${b.batter} launches one`
+          : `FOUR! ${b.batter} finds the rope`,
+      body: `${b.teamBatting} ${b.scoreRuns}/${b.scoreWickets} (${formatOvers(b.scoreLegalBalls)} ov) — ${b.commentary}`,
+      matchId: b.matchId,
+      createdAt: b.createdAt.toISOString()
+    }));
+
+    return {
+      notifications: [...this.announcements, ...events]
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 30)
+    };
+  }
 
   async listMatches(status?: MatchStatus) {
     const matches = await this.store.listMatches(status);

@@ -1,24 +1,22 @@
 {
   "name": "Krikbuzz Live",
   "short_name": "Krikbuzz",
-  "description": "Mobile-first live cricket match centre with AI commentary, predictions, and offline scorecard.",
-  "start_url": "/match/demo",
+  "description": "Every Ball. Every Moment. Every Emotion. Live cricket match centre, commentary, predictions, and AI insights.",
+  "start_url": "/fan/dashboard",
   "display": "standalone",
-  "background_color": "#080D19",
-  "theme_color": "#080D19",
+  "background_color": "#081A15",
+  "theme_color": "#081A15",
   "orientation": "portrait-primary",
   "icons": [
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/png"
     },
     {
       "src": "/icon-512.png",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/png"
     }
   ]
 }

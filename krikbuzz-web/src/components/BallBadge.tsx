@@ -17,12 +17,12 @@ export function BallBadge({
   const { label, kind, aria } = formatBallBadge(ball);
 
   const colorMap: Record<typeof kind, string> = {
-    wicket: 'bg-[#FF5263]/20 text-[#FF5263] border-[#FF5263]/60',
-    six: 'bg-[#FFBE55]/20 text-[#FFBE55] border-[#FFBE55]/60',
-    four: 'bg-[#6BA6FF]/20 text-[#6BA6FF] border-[#6BA6FF]/60',
-    extra: 'bg-[#FFB020]/20 text-[#FFB020] border-[#FFB020]/50',
-    dot: 'bg-white/5 text-[#8995A8] border-white/15',
-    run: 'bg-[#16233a] text-[#F5F7FB] border-white/20'
+    wicket: 'bg-[#F47A35] text-white border-[#F47A35]',
+    six: 'bg-[#F4B942]/20 text-[#F4B942] border-[#F4B942]/60',
+    four: 'bg-[#087A50]/30 text-[#4CC997] border-[#087A50]',
+    extra: 'bg-[#F4A935]/20 text-[#F4A935] border-[#F4A935]/50',
+    dot: 'bg-white/5 text-[#A3BBB2] border-white/15',
+    run: 'bg-[#123D30] text-[#F8FAF7] border-white/20'
   };
 
   const sizeClass =

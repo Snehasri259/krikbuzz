@@ -1,4 +1,7 @@
 import {
+  AdminOverview,
+  AdminUserRow,
+  AppNotification,
   AskResponse,
   BallEvent,
   ChatMessage,
@@ -6,11 +9,14 @@ import {
   ExternalMatchSummary,
   ExternalQuotaInfo,
   LeaderboardEntry,
+  ManualScorePayload,
+  MatchFormPayload,
   MatchSnapshot,
   MatchSummary,
   PredictionBucket,
   PredictionRecord,
   PublicUser,
+  Role,
   SimulatorStatus
 } from './types';
 
@@ -173,5 +179,101 @@ export const api = {
       quota?: ExternalQuotaInfo;
       match: ExternalMatchScorecard | null;
       message?: string;
-    }>(`/api/external/matches/${encodeURIComponent(matchId)}/scorecard`)
+    }>(`/api/external/matches/${encodeURIComponent(matchId)}/scorecard`),
+
+  // Profile & account
+  updateProfileName: (name: string, token: string) =>
+    apiFetch<{ user: PublicUser }>(
+      '/api/auth/me',
+      { method: 'PATCH', body: JSON.stringify({ name }) },
+      token
+    ),
+
+  changePassword: (currentPassword: string, newPassword: string, token: string) =>
+    apiFetch<{ ok: boolean }>(
+      '/api/auth/password',
+      { method: 'PATCH', body: JSON.stringify({ currentPassword, newPassword }) },
+      token
+    ),
+
+  // Global leaderboard & notifications
+  getGlobalLeaderboard: () =>
+    apiFetch<{ leaderboard: LeaderboardEntry[] }>('/api/leaderboard'),
+
+  getNotifications: () =>
+    apiFetch<{ notifications: AppNotification[] }>('/api/notifications'),
+
+  // Admin control centre endpoints
+  getAdminOverview: (token: string) =>
+    apiFetch<{ overview: AdminOverview; simulator: SimulatorStatus | null }>(
+      '/api/admin/overview',
+      {},
+      token
+    ),
+
+  createMatch: (payload: MatchFormPayload & { id: string }, token: string) =>
+    apiFetch<{ match: MatchSummary }>(
+      '/api/admin/matches',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    ),
+
+  updateMatch: (matchId: string, payload: Partial<MatchFormPayload>, token: string) =>
+    apiFetch<{ match: MatchSummary }>(
+      `/api/admin/matches/${encodeURIComponent(matchId)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      token
+    ),
+
+  deleteMatch: (matchId: string, token: string) =>
+    apiFetch<{ ok: boolean }>(
+      `/api/admin/matches/${encodeURIComponent(matchId)}`,
+      { method: 'DELETE' },
+      token
+    ),
+
+  recordManualScore: (matchId: string, payload: ManualScorePayload, token: string) =>
+    apiFetch<{ ball: BallEvent; match: MatchSummary }>(
+      `/api/admin/matches/${encodeURIComponent(matchId)}/score`,
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    ),
+
+  listAdminUsers: (token: string, query?: string) =>
+    apiFetch<{ users: AdminUserRow[] }>(
+      query ? `/api/admin/users?q=${encodeURIComponent(query)}` : '/api/admin/users',
+      {},
+      token
+    ),
+
+  updateUserRole: (userId: string, role: Role, token: string) =>
+    apiFetch<{ user: PublicUser }>(
+      `/api/admin/users/${encodeURIComponent(userId)}/role`,
+      { method: 'PATCH', body: JSON.stringify({ role }) },
+      token
+    ),
+
+  listAdminChat: (token: string, matchId?: string) =>
+    apiFetch<{ messages: ChatMessage[] }>(
+      matchId ? `/api/admin/chat?matchId=${encodeURIComponent(matchId)}` : '/api/admin/chat',
+      {},
+      token
+    ),
+
+  deleteAdminChat: (messageId: string, token: string) =>
+    apiFetch<{ deleted: ChatMessage }>(
+      `/api/admin/chat/${encodeURIComponent(messageId)}`,
+      { method: 'DELETE' },
+      token
+    ),
+
+  publishAnnouncement: (
+    payload: { title: string; body: string; kind: 'announcement' | 'wicket' | 'match_start' | 'match_result'; matchId?: string },
+    token: string
+  ) =>
+    apiFetch<{ notification: AppNotification }>(
+      '/api/admin/announcements',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    )
 };

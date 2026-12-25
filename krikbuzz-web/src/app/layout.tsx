@@ -7,21 +7,21 @@ import { BottomNav } from '@/components/BottomNav';
 
 const inter = Inter({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-inter',
   display: 'swap'
 });
 
 const spaceGrotesk = Space_Grotesk({
   subsets: ['latin'],
-  weight: ['600', '700'],
+  weight: ['500', '600', '700'],
   variable: '--font-space-grotesk',
   display: 'swap'
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
-  weight: ['700'],
+  weight: ['500', '700'],
   variable: '--font-jetbrains-mono',
   display: 'swap'
 });
@@ -29,7 +29,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: 'Krikbuzz Live — Feel the Game. Live!',
   description:
-    'Mobile-first live cricket match centre with AI ball-by-ball commentary, next-over predictions, grounded Ask the Match Q&A, live fan chat, and offline scorecard.',
+    'Every Ball. Every Moment. Every Emotion. Live cricket scores, ball-by-ball commentary, predictions, grounded Ask the Match AI, fan chat, and admin control centre.',
   manifest: '/manifest.webmanifest',
   icons: {
     icon: [
@@ -41,7 +41,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#080D19',
+  themeColor: '#081A15',
   width: 'device-width',
   initialScale: 1
 };
@@ -52,7 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="stadium-bg min-h-screen text-[var(--text)] pb-20 md:pb-8">
+      <body className="min-h-screen antialiased">
         <AuthProvider>
           <SwRegister />
           {children}

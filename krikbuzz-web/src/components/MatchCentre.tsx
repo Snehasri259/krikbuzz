@@ -226,6 +226,8 @@ export function MatchCentre({
             });
           } else if (data.type === 'leaderboard' && Array.isArray(data.leaderboard)) {
             setLeaderboard(data.leaderboard as LeaderboardEntry[]);
+          } else if (data.type === 'chat_deleted' && typeof data.messageId === 'string') {
+            setChatMessages((prev) => prev.filter((m) => m.id !== data.messageId));
           }
         } catch {
           // Ignore malformed WS frame
@@ -319,26 +321,26 @@ export function MatchCentre({
 
   const connClasses =
     connStatus === 'live'
-      ? 'border-[#B7F34A]/40 bg-[#B7F34A]/15 text-[#B7F34A]'
+      ? 'border-[#F47A35]/50 bg-[#F47A35] text-white'
       : connStatus === 'reconnecting'
-        ? 'border-[#FFB020]/40 bg-[#FFB020]/15 text-[#FFB020]'
+        ? 'border-[#F4A935]/40 bg-[#F4A935]/15 text-[#F4A935]'
         : connStatus === 'offline'
-          ? 'border-[#FF5263]/40 bg-[#FF5263]/15 text-[#FF5263]'
-          : 'border-[#6BA6FF]/40 bg-[#6BA6FF]/15 text-[#6BA6FF]';
+          ? 'border-[#E85D5D]/40 bg-[#E85D5D]/15 text-[#E85D5D]'
+          : 'border-[#087A50]/50 bg-[#087A50]/25 text-[#2BC48A]';
 
   const renderFeedList = () => (
     <section className="kb-card overflow-hidden">
-      <div className="flex items-center justify-between border-b border-white/10 bg-[#16233a] px-4 py-3">
-        <h3 className="font-display text-base font-bold text-[#F5F7FB]">
-          Ball-by-Ball AI Commentary
+      <div className="flex items-center justify-between border-b border-white/10 bg-[#123D30] px-4 py-3">
+        <h3 className="font-display text-base font-bold text-[#F8FAF7]">
+          Ball-by-Ball Commentary
         </h3>
-        <span className="text-[11px] font-medium text-[#8995A8]">
+        <span className="text-[11px] font-medium text-[#A3BBB2]">
           {feedBalls.length} recent · seq #{snapshot.lastSeq}
         </span>
       </div>
 
       {feedBalls.length === 0 ? (
-        <div className="p-6 text-center text-sm text-[#8995A8]">
+        <div className="p-6 text-center text-sm text-[#A3BBB2]">
           Waiting for the opening delivery from the simulator...
         </div>
       ) : (
@@ -348,23 +350,23 @@ export function MatchCentre({
               key={b.seq}
               className={`flex items-start gap-3 px-4 py-3.5 ${
                 b.isWicket
-                  ? 'bg-[#FF5263]/[0.07]'
+                  ? 'bg-[#F47A35]/[0.12]'
                   : b.runsBat === 6
-                    ? 'bg-[#FFBE55]/[0.06]'
+                    ? 'bg-[#F4B942]/[0.07]'
                     : b.runsBat === 4
-                      ? 'bg-[#6BA6FF]/[0.06]'
+                      ? 'bg-[#087A50]/[0.12]'
                       : ''
               }`}
             >
               <div className="flex flex-col items-center gap-1 pt-0.5 shrink-0">
                 <BallBadge ball={b} />
-                <span className="tabular-score text-[11px] text-[#8995A8]">
+                <span className="tabular-score text-[11px] text-[#A3BBB2]">
                   {b.over - 1}.{b.ballInOver}
                 </span>
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm leading-relaxed text-[#F5F7FB]">{b.commentary}</p>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#8995A8]">
+                <p className="text-sm leading-relaxed text-[#F8FAF7]">{b.commentary}</p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#A3BBB2]">
                   <span className="tabular-score">
                     Score {b.teamBatting} {b.scoreRuns}/{b.scoreWickets} ({b.overs})
                   </span>
@@ -411,7 +413,7 @@ export function MatchCentre({
       {/* Sticky Scoreboard (visible without scrolling on mobile 360px+) */}
       <section
         aria-label="Live scoreboard"
-        className="sticky top-16 z-30 kb-card border-[#2878FF]/25 bg-[#111B2D]/95 backdrop-blur-md p-3.5 sm:p-5 shadow-xl shadow-black/40"
+        className="sticky top-16 z-30 kb-card border-[#087A50]/45 bg-[#123D30]/95 backdrop-blur-md p-3.5 sm:p-5 shadow-xl shadow-black/40"
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
@@ -454,7 +456,7 @@ export function MatchCentre({
               RR: <strong className="tabular-score text-[#F5F7FB]">{score.runRate.toFixed(2)}</strong>
             </span>
             {score.target !== null && (
-              <span className="text-[#B7F34A] font-medium">
+              <span className="text-[#F47A35] font-semibold">
                 Target {score.target} · Need{' '}
                 <strong className="tabular-score">{score.runsNeeded}</strong> in{' '}
                 <strong className="tabular-score">{score.ballsRemaining}</strong>b
@@ -474,7 +476,7 @@ export function MatchCentre({
             <div className="flex items-center justify-between rounded-lg bg-[#080d19]/50 px-2.5 py-1.5">
               <span className="font-medium text-[#F5F7FB] truncate">
                 {currentPlayers.striker.name}
-                <span className="ml-1 text-[#B7F34A]">*</span>
+                <span className="ml-1 text-[#F47A35]">*</span>
               </span>
               <span className="tabular-score font-bold text-[#F5F7FB] shrink-0">
                 {currentPlayers.striker.runs}({currentPlayers.striker.balls})
@@ -491,7 +493,7 @@ export function MatchCentre({
           )}
           {currentPlayers.bowler && (
             <div className="flex items-center justify-between rounded-lg bg-[#080d19]/50 px-2.5 py-1.5">
-              <span className="text-[#6BA6FF] truncate">{currentPlayers.bowler.name}</span>
+              <span className="text-[#2BC48A] truncate">{currentPlayers.bowler.name}</span>
               <span className="tabular-score font-semibold text-[#F5F7FB] shrink-0">
                 {currentPlayers.bowler.wickets}-{currentPlayers.bowler.runs} ({currentPlayers.bowler.overs})
               </span>
@@ -528,10 +530,10 @@ export function MatchCentre({
               role="tab"
               aria-selected={active}
               onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold whitespace-nowrap min-h-[44px] transition-colors shrink-0 ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap min-h-[42px] transition-colors shrink-0 ${
                 active
-                  ? 'bg-[#2878FF] text-[#F5F7FB]'
-                  : 'bg-[#111B2D] text-[#8995A8] border border-white/10 hover:text-[#F5F7FB]'
+                  ? 'bg-[#087A50] text-[#F8FAF7]'
+                  : 'bg-[#0F2B22] text-[#A3BBB2] border border-white/10 hover:text-[#F8FAF7]'
               }`}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
@@ -615,9 +617,9 @@ export function MatchCentre({
       </div>
 
       {/* Footer note */}
-      <footer className="pt-4 text-center text-xs text-[#8995A8]">
-        All teams, players, scores and schedules are simulated for demonstration.{' '}
-        <Link href="/matches" className="underline hover:text-[#F5F7FB]">
+      <footer className="pt-4 text-center text-xs text-[#A3BBB2]">
+        DEMO match data is simulated for demonstration.{' '}
+        <Link href="/matches" className="underline text-[#2BC48A] hover:text-[#F8FAF7]">
           Browse all matches
         </Link>
       </footer>

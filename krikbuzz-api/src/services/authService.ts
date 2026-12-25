@@ -113,4 +113,18 @@ export class AuthService {
     const hash = await bcrypt.hash(adminPassword, BCRYPT_ROUNDS);
     await this.store.ensureAdminUser(adminEmail, hash);
   }
+
+  async updateProfileName(userId: string, name: string): Promise<PublicUser> {
+    const updated = await this.store.updateUserName(userId, name.trim());
+    return toPublicUser(updated);
+  }
+
+  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void> {
+    const user = await this.store.findUserById(userId);
+    if (!user) throw new AuthError('User not found.', 404);
+    const ok = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!ok) throw new AuthError('Current password is incorrect.', 401);
+    const hash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    await this.store.updateUserPassword(userId, hash);
+  }
 }

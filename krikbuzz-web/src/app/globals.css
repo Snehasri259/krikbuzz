@@ -1,23 +1,46 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #080d19;
-  --card: #111b2d;
-  --card-elevated: #16233a;
-  --border: rgba(245, 247, 251, 0.08);
-  --primary: #2878ff;
-  --button: #1d63e0;
-  --live: #b7f34a;
-  --text: #f5f7fb;
-  --muted: #8995a8;
-  --wicket: #ff5263;
-  --four: #6ba6ff;
-  --six: #ffbe55;
-  --success: #3ddc84;
-  --warning: #ffb020;
+  /* Finalized KRIKBUZZ LIVE Brand Palette */
+  --emerald: #087A50;
+  --emerald-hover: #066341;
+  --emerald-soft: #109463;
+  --soft-white: #F8FAF7;
+  --tangerine: #F47A35;
+  --tangerine-hover: #E06825;
+  --deep-green: #123D30;
+  --mist-green: #E8EFEA;
+  --night-green: #081A15;
+  --charcoal: #202923;
+
+  /* App semantic aliases (dark stadium-green default for Fan & Admin apps) */
+  --bg: #081A15;
+  --card: #0F2B22;
+  --card-elevated: #123D30;
+  --border: rgba(248, 250, 247, 0.10);
+  --border-light: rgba(18, 61, 48, 0.14);
+  --primary: #087A50;
+  --button: #087A50;
+  --live: #F47A35;
+  --text: #F8FAF7;
+  --muted: #A3BBB2;
+  --wicket: #F47A35;
+  --four: #4CC997;
+  --six: #F4B942;
+  --success: #2BC48A;
+  --warning: #F4A935;
+  --danger: #E85D5D;
 }
 
 @theme inline {
+  --color-emerald-brand: var(--emerald);
+  --color-soft-white: var(--soft-white);
+  --color-tangerine: var(--tangerine);
+  --color-deep-green: var(--deep-green);
+  --color-mist-green: var(--mist-green);
+  --color-night-green: var(--night-green);
+  --color-charcoal: var(--charcoal);
+
   --color-bg: var(--bg);
   --color-card: var(--card);
   --color-primary: var(--primary);
@@ -30,6 +53,7 @@
   --color-six: var(--six);
   --color-success: var(--success);
   --color-warning: var(--warning);
+
   --font-sans: var(--font-inter), "Inter", Arial, sans-serif;
   --font-display: var(--font-space-grotesk), "Space Grotesk", Arial, sans-serif;
   --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
@@ -37,30 +61,53 @@
 
 html,
 body {
-  background-color: var(--bg);
-  color: var(--text);
+  background-color: var(--soft-white);
+  color: var(--charcoal);
   font-family: var(--font-inter), "Inter", Arial, sans-serif;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Stadium radial glow backdrop */
-.stadium-bg {
-  background-color: #080d19;
+/* Dark stadium-green background for Fan Mobile App & Admin Control Centre */
+.kb-app-bg {
+  background-color: var(--night-green);
+  color: var(--soft-white);
   background-image:
-    radial-gradient(ellipse 80% 42% at 50% -10%, rgba(40, 120, 255, 0.22), transparent 65%),
-    radial-gradient(ellipse 50% 25% at 88% 8%, rgba(183, 243, 74, 0.08), transparent 65%);
+    radial-gradient(ellipse 85% 40% at 50% -12%, rgba(8, 122, 80, 0.28), transparent 65%),
+    radial-gradient(ellipse 45% 22% at 92% 4%, rgba(244, 122, 53, 0.08), transparent 65%);
 }
 
+/* Bright editorial background for Landing Page & Public Pages */
+.kb-light-bg {
+  background-color: var(--soft-white);
+  color: var(--charcoal);
+}
+
+/* Dark surface card (Fan & Admin apps) */
 .kb-card {
   background-color: var(--card);
   border: 1px solid var(--border);
   border-radius: 16px;
 }
 
+/* Light editorial card (Landing & Public Auth) */
+.kb-light-card {
+  background-color: #FFFFFF;
+  border: 1px solid var(--border-light);
+  border-radius: 16px;
+  box-shadow: 0 2px 12px rgba(8, 26, 21, 0.04);
+}
+
+.kb-mist-card {
+  background-color: var(--mist-green);
+  border: 1px solid rgba(18, 61, 48, 0.10);
+  border-radius: 16px;
+}
+
+/* Buttons */
 .kb-btn-primary {
-  background-color: var(--button);
-  color: #f5f7fb;
+  background-color: var(--emerald);
+  color: #F8FAF7;
   border-radius: 12px;
   min-height: 44px;
   font-weight: 600;
@@ -68,17 +115,34 @@ body {
 }
 
 .kb-btn-primary:hover:not(:disabled) {
-  background-color: var(--primary);
+  background-color: var(--emerald-hover);
 }
 
 .kb-btn-primary:active:not(:disabled) {
   transform: scale(0.98);
 }
 
+.kb-btn-tangerine {
+  background-color: var(--tangerine);
+  color: #FFFFFF;
+  border-radius: 12px;
+  min-height: 44px;
+  font-weight: 600;
+  transition: background-color 150ms ease, transform 120ms ease;
+}
+
+.kb-btn-tangerine:hover:not(:disabled) {
+  background-color: var(--tangerine-hover);
+}
+
+.kb-btn-tangerine:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
 .kb-btn-secondary {
-  background-color: rgba(245, 247, 251, 0.06);
-  border: 1px solid rgba(245, 247, 251, 0.14);
-  color: #f5f7fb;
+  background-color: rgba(248, 250, 247, 0.07);
+  border: 1px solid rgba(248, 250, 247, 0.16);
+  color: #F8FAF7;
   border-radius: 12px;
   min-height: 44px;
   font-weight: 600;
@@ -86,8 +150,22 @@ body {
 }
 
 .kb-btn-secondary:hover:not(:disabled) {
-  background-color: rgba(245, 247, 251, 0.11);
-  border-color: rgba(245, 247, 251, 0.24);
+  background-color: rgba(248, 250, 247, 0.13);
+  border-color: rgba(248, 250, 247, 0.28);
+}
+
+.kb-btn-outline-dark {
+  background-color: #FFFFFF;
+  border: 1.5px solid var(--deep-green);
+  color: var(--deep-green);
+  border-radius: 12px;
+  min-height: 44px;
+  font-weight: 600;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.kb-btn-outline-dark:hover:not(:disabled) {
+  background-color: var(--mist-green);
 }
 
 .tabular-score {
@@ -101,18 +179,18 @@ body {
 
 /* Visible accessible focus rings */
 :focus-visible {
-  outline: 2px solid var(--live);
+  outline: 2px solid var(--tangerine);
   outline-offset: 2px;
 }
 
 @keyframes scorePulse {
   0% {
     transform: scale(1.06);
-    color: var(--live);
+    color: var(--tangerine);
   }
   100% {
     transform: scale(1);
-    color: var(--text);
+    color: #F8FAF7;
   }
 }
 
@@ -133,7 +211,7 @@ body {
 }
 
 .live-dot {
-  animation: liveDot 1.6s ease-in-out infinite;
+  animation: liveDot 1.5s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

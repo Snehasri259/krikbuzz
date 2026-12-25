@@ -1,145 +1,567 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import {
   Activity,
   ArrowRight,
+  BarChart3,
+  Bell,
   Bot,
-  CheckCircle2,
-  LogIn,
   MessageSquare,
-  Shield,
+  Mic,
+  Send,
+  ShieldCheck,
   Sparkles,
-  Star,
-  UserPlus,
-  Users,
-  Wifi,
-  WifiOff,
-  Zap
+  Trophy
 } from 'lucide-react';
-import { TopHeader } from '@/components/TopHeader';
+import { PublicNav } from '@/components/PublicNav';
+import { PublicFooter } from '@/components/PublicFooter';
+import { TeamBadge } from '@/components/TeamBadge';
 import { api } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
-import { MatchSummary } from '@/lib/types';
+import { LeaderboardEntry, MatchSummary } from '@/lib/types';
 
-const DEMO_REVIEWS = [
+const FEATURES = [
   {
-    name: 'Riya Sharma',
-    tag: 'Demo Fan · T20 Follower',
-    rating: 5,
-    quote:
-      'Every ball hits in under a second and the scorecard even stayed available when my mobile data dropped on the metro.'
+    title: 'Live Cricket Scores',
+    desc: 'Sub-second WebSocket updates with gapless replay on reconnect.',
+    icon: Activity
   },
   {
-    name: 'Karthik Reddy',
-    tag: 'Demo Fan · Prediction Player',
-    rating: 5,
-    quote:
-      'Predicting the next over bucket with the AI pace hint makes every tight over feel thrilling.'
+    title: 'Ball-by-Ball Commentary',
+    desc: 'Verified live commentary lines powered by Gemini / Groq with template guards.',
+    icon: Mic
   },
   {
-    name: 'Meera Nair',
-    tag: 'Demo Fan · Stats Nerd',
-    rating: 4,
-    quote:
-      'Love that Ask the Match actually refuses unknown questions instead of making up fake cricket stats.'
+    title: 'Player Statistics',
+    desc: 'Live batting, bowling, extras, strike rates, and fall of wickets.',
+    icon: BarChart3
+  },
+  {
+    title: 'Match Predictions',
+    desc: 'Call each over bucket (0–5, 6–10, 11+) before it locks.',
+    icon: Sparkles
+  },
+  {
+    title: 'Leaderboards',
+    desc: 'Climb match and global rankings with exact-hit tie-breakers.',
+    icon: Trophy
+  },
+  {
+    title: 'Fan Community',
+    desc: 'Moderated match-specific chat rooms with rate limiting.',
+    icon: MessageSquare
+  },
+  {
+    title: 'Ask the Match AI',
+    desc: 'Grounded Q&A computed directly from stored deliveries.',
+    icon: Bot
+  },
+  {
+    title: 'Wicket Notifications',
+    desc: 'Instant wicket, boundary, and match alerts in your header.',
+    icon: Bell
   }
 ];
 
 export default function LandingPage() {
-  const { user } = useAuth();
   const [matches, setMatches] = useState<MatchSummary[]>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Interactive Ask the Match mini-preview wired to real backend
+  const [question, setQuestion] = useState('');
+  const [askAnswer, setAskAnswer] = useState<string | null>(null);
+  const [askBusy, setAskBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
     const load = async () => {
       try {
-        const res = await api.listMatches();
-        if (active) setMatches(res.matches);
+        const [mRes, lRes] = await Promise.all([
+          api.listMatches(),
+          api.getGlobalLeaderboard().catch(() => ({ leaderboard: [] }))
+        ]);
+        if (!active) return;
+        setMatches(mRes.matches);
+        setLeaderboard(lRes.leaderboard.slice(0, 5));
       } catch {
-        // Keep clean fallback state
+        // Keep clean empty state
       } finally {
         if (active) setLoading(false);
       }
     };
     void load();
-    const timer = setInterval(() => void load(), 6000);
+    const timer = setInterval(() => void load(), 8000);
     return () => {
       active = false;
       clearInterval(timer);
     };
   }, []);
 
+  async function handleAsk(e: FormEvent) {
+    e.preventDefault();
+    const q = question.trim();
+    if (!q || askBusy) return;
+    setAskBusy(true);
+    try {
+      const res = await api.askMatch('demo', q);
+      setAskAnswer(res.answer);
+    } catch {
+      setAskAnswer('Ask the Match is currently unavailable — open the live match centre to retry.');
+    } finally {
+      setAskBusy(false);
+    }
+  }
+
   const liveMatch = matches.find((m) => m.id === 'demo') ?? matches.find((m) => m.status === 'live');
-  const ongoingCount = matches.filter((m) => m.status === 'live').length;
+  const upcomingMatch = matches.find((m) => m.status === 'upcoming');
+  const completedMatch = matches.find((m) => m.status === 'completed');
 
-  const features = [
-    {
-      title: 'Sub-Second Live Feed',
-      desc: 'Native WebSocket delivery with gapless, duplicate-free replay whenever you reconnect.',
-      icon: Activity,
-      accent: 'text-[#B7F34A] bg-[#B7F34A]/10 border-[#B7F34A]/25'
-    },
-    {
-      title: 'Next-Over Predictions',
-      desc: 'Pick 0–5, 6–10, or 11+ runs before the over locks. Earn 10 pts exact, 3 pts adjacent, with AI hints.',
-      icon: Sparkles,
-      accent: 'text-[#FFBE55] bg-[#FFBE55]/10 border-[#FFBE55]/25'
-    },
-    {
-      title: 'Grounded Ask the Match',
-      desc: 'Ask about scores, top scorer, run rate, or the last over. Zero hallucinations — refuses unknowns.',
-      icon: Bot,
-      accent: 'text-[#6BA6FF] bg-[#6BA6FF]/10 border-[#6BA6FF]/25'
-    },
-    {
-      title: 'Moderated Fan Chat',
-      desc: 'Per-match room with plain-text rendering, 5 msg/10s rate limits, and automated abuse blocking.',
-      icon: MessageSquare,
-      accent: 'text-[#3DDC84] bg-[#3DDC84]/10 border-[#3DDC84]/25'
-    },
-    {
-      title: 'Offline PWA Scorecard',
-      desc: 'Service Worker + snapshot cache keep your batting, bowling, and fall-of-wickets readable offline.',
-      icon: WifiOff,
-      accent: 'text-[#6BA6FF] bg-[#6BA6FF]/10 border-[#6BA6FF]/25'
-    },
-    {
-      title: 'Role-Enforced Admin Console',
-      desc: 'Server-verified RBAC lets admins start, stop, or step the live simulator and monitor connected fans.',
-      icon: Shield,
-      accent: 'text-[#FF5263] bg-[#FF5263]/10 border-[#FF5263]/25'
-    }
-  ];
-
-  const steps = [
-    {
-      num: '01',
-      title: 'Sign in or Create Account',
-      desc: 'Fans register in seconds to unlock predictions, chat, and rankings. Admins use the same server-verified login.'
-    },
-    {
-      num: '02',
-      title: 'Open Ongoing Matches',
-      desc: 'Browse Live, Upcoming, and Completed simulated fixtures with real-time score cards and match summaries.'
-    },
-    {
-      num: '03',
-      title: 'Follow, Predict & Ask Live',
-      desc: 'Stream every delivery with AI commentary, lock next-over picks, chat safely, and query match facts instantly.'
-    }
-  ];
+  const featuredCards = [liveMatch, upcomingMatch, completedMatch].filter(Boolean) as MatchSummary[];
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <TopHeader />
+    <div className="kb-light-bg min-h-screen flex flex-col">
+      <PublicNav />
 
       <main className="flex-1">
-        {/* 1. HERO SECTION */}
-        <section className="relative overflow-hidden border-b border-white/10">
-          {/* Subtle stadium backdrop + gradient overlay */}
+        {/* SECTION 1: HERO */}
+        <section className="relative overflow-hidden bg-[#F8FAF7] border-b border-[#123D30]/10">
+          {/* Background stadium action photo on right blending into soft white */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none hidden md:block absolute inset-y-0 right-0 w-[68%] bg-cover bg-center"
+            style={{ backgroundImage: "url('/hero-cricket-action.jpg')" }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none hidden md:block absolute inset-0 bg-gradient-to-r from-[#F8FAF7] via-[#F8FAF7]/88 to-transparent"
+          />
+
+          <div className="relative mx-auto max-w-7xl px-4 sm:px-6 py-10 sm:py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-6 space-y-6">
+              <div className="inline-flex items-center gap-2 rounded-full bg-[#E8EFEA] border border-[#087A50]/20 px-3 py-1 text-xs font-semibold text-[#123D30]">
+                <span className="h-2 w-2 rounded-full bg-[#F47A35] live-dot" />
+                Krikbuzz Live · Feel the Game. Live!
+              </div>
+
+              <h1 className="font-display text-4xl sm:text-5xl lg:text-[58px] font-bold tracking-tight leading-[1.03] text-[#123D30]">
+                Every Ball.
+                <br />
+                Every Moment.
+                <br />
+                <span className="text-[#F47A35]">Every Emotion.</span>
+              </h1>
+
+              <p className="max-w-lg text-base sm:text-lg text-[#202923]/80 leading-relaxed">
+                Your game-day companion for live cricket scores, ball-by-ball updates, match insights
+                and a community that lives every moment of cricket.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  href="/matches"
+                  className="kb-btn-primary inline-flex items-center gap-2 px-6 text-sm rounded-full shadow-md shadow-[#087A50]/20"
+                >
+                  Explore Matches
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/auth"
+                  className="kb-btn-outline-dark inline-flex items-center gap-2 px-6 text-sm rounded-full"
+                >
+                  Get Started
+                </Link>
+              </div>
+            </div>
+
+            {/* Right: Floating realistic match score preview (real backend data only) */}
+            <div className="lg:col-span-6 flex lg:justify-end">
+              <div className="w-full max-w-sm rounded-2xl bg-white/95 backdrop-blur-md border border-[#123D30]/12 shadow-xl shadow-[#081A15]/12 p-5 space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F47A35]/12 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#F47A35]">
+                    <span className="h-2 w-2 rounded-full bg-[#F47A35] live-dot" />
+                    {liveMatch ? 'Live' : 'Match Centre'}
+                  </span>
+                  <span className="rounded-full bg-[#E8EFEA] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#123D30]">
+                    {liveMatch?.simulated ? 'DEMO' : 'Live Feed'}
+                  </span>
+                </div>
+
+                {loading ? (
+                  <div className="space-y-2.5 animate-pulse py-2">
+                    <div className="h-6 w-2/3 rounded bg-[#E8EFEA]" />
+                    <div className="h-6 w-1/2 rounded bg-[#E8EFEA]" />
+                  </div>
+                ) : liveMatch ? (
+                  <>
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <TeamBadge code={liveMatch.teamAShort} size="sm" />
+                          <span className="font-display text-base font-bold text-[#123D30] truncate">
+                            {liveMatch.teamAShort}
+                          </span>
+                        </div>
+                        <span className="tabular-score text-xl font-bold text-[#123D30]">
+                          {liveMatch.currentInnings === 1
+                            ? `${liveMatch.runs}/${liveMatch.wickets}`
+                            : liveMatch.target !== null
+                              ? `${liveMatch.target - 1}`
+                              : '—'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <TeamBadge code={liveMatch.teamBShort} size="sm" />
+                          <span className="font-display text-base font-bold text-[#123D30] truncate">
+                            {liveMatch.teamBShort}
+                          </span>
+                        </div>
+                        <span className="tabular-score text-xl font-bold text-[#123D30]">
+                          {liveMatch.currentInnings === 2
+                            ? `${liveMatch.runs}/${liveMatch.wickets}`
+                            : 'Yet to bat'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="border-t border-[#123D30]/10 pt-2.5 flex items-center justify-between gap-2 text-xs text-[#202923]/75">
+                      <span className="truncate font-medium">
+                        {liveMatch.summaryText || `${liveMatch.overs} ov · RR ${liveMatch.runRate.toFixed(2)}`}
+                      </span>
+                      <span className="tabular-score font-semibold text-[#087A50] shrink-0">
+                        ({liveMatch.overs} ov)
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-[#202923]/75 py-2">
+                    Open Matches to view live simulated and cached real fixtures.
+                  </p>
+                )}
+
+                <Link
+                  href={liveMatch ? `/match/${liveMatch.id}` : '/matches'}
+                  className="kb-btn-primary flex w-full items-center justify-center gap-1.5 text-xs rounded-xl min-h-[40px]"
+                >
+                  Open Live Match Centre
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          {/* Mobile action image */}
+          <div className="md:hidden relative h-44 w-full overflow-hidden border-t border-[#123D30]/10">
+            <img
+              src="/hero-cricket-action.jpg"
+              alt="Cricket batsman playing a lofted shot in stadium"
+              className="h-full w-full object-cover object-right"
+            />
+          </div>
+        </section>
+
+        {/* SECTION 2: FEATURED MATCHES */}
+        <section id="matches" className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16 space-y-6">
+          <div className="text-center max-w-2xl mx-auto space-y-1.5">
+            <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#123D30]">
+              The Game Never Stops.
+            </h2>
+            <p className="text-sm sm:text-base text-[#202923]/70">
+              Stay connected to every delivery, every wicket, and every turning point.
+            </p>
+          </div>
+
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="kb-light-card h-44 animate-pulse" />
+              <div className="kb-light-card h-44 animate-pulse" />
+              <div className="kb-light-card h-44 animate-pulse" />
+            </div>
+          ) : featuredCards.length === 0 ? (
+            <div className="kb-mist-card p-8 text-center text-sm text-[#202923]/75">
+              No matches scheduled right now.{' '}
+              <Link href="/matches" className="font-semibold text-[#087A50] underline">
+                Browse Real Feeds
+              </Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {featuredCards.map((m) => (
+                <article
+                  key={m.id}
+                  className="kb-light-card p-5 flex flex-col justify-between gap-4 hover:border-[#087A50]/45 transition-colors"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                          m.status === 'live'
+                            ? 'bg-[#087A50] text-white'
+                            : m.status === 'upcoming'
+                              ? 'bg-[#F47A35] text-white'
+                              : 'bg-[#E8EFEA] text-[#123D30]'
+                        }`}
+                      >
+                        {m.status === 'live' && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-white live-dot" />
+                        )}
+                        {m.status}
+                      </span>
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[#202923]/60">
+                        {m.format} {m.simulated ? '· DEMO' : ''}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <TeamBadge code={m.teamAShort} size="sm" />
+                      <div className="text-center min-w-0 flex-1">
+                        <div className="font-display text-base font-bold text-[#123D30] truncate">
+                          {m.teamAShort} vs {m.teamBShort}
+                        </div>
+                        {m.status !== 'upcoming' ? (
+                          <div className="tabular-score text-lg font-bold text-[#202923]">
+                            {m.runs}/{m.wickets}{' '}
+                            <span className="text-xs font-medium text-[#202923]/60">
+                              ({m.overs} ov)
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="text-xs font-medium text-[#202923]/65">
+                            {new Date(m.startTime).toLocaleDateString([], {
+                              weekday: 'short',
+                              day: 'numeric',
+                              month: 'short'
+                            })}
+                          </div>
+                        )}
+                      </div>
+                      <TeamBadge code={m.teamBShort} size="sm" />
+                    </div>
+
+                    <p className="text-xs text-[#202923]/75 text-center truncate">
+                      {m.summaryText || m.venue}
+                    </p>
+                  </div>
+
+                  <Link
+                    href={`/match/${m.id}`}
+                    className="kb-btn-primary inline-flex items-center justify-center gap-1.5 text-xs rounded-full min-h-[38px]"
+                  >
+                    {m.status === 'completed' ? 'View Details' : 'View Match'}
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </article>
+              ))}
+            </div>
+          )}
+
+          <div className="text-center">
+            <Link
+              href="/matches"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#087A50] hover:underline"
+            >
+              See all simulated &amp; real CricketData.org matches
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </section>
+
+        {/* SECTION 3 & 4: FEATURES + ASK THE MATCH */}
+        <section id="features" className="bg-[#FFFFFF] border-y border-[#123D30]/10">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left: Features grid */}
+            <div className="lg:col-span-7 space-y-5">
+              <div className="space-y-1.5">
+                <h2 className="font-display text-3xl font-bold text-[#123D30]">
+                  More Than Just a Scoreboard.
+                </h2>
+                <p className="text-sm text-[#202923]/70">
+                  Built specifically for live cricket fans who want speed, context, and competition.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {FEATURES.map((f) => {
+                  const Icon = f.icon;
+                  return (
+                    <article
+                      key={f.title}
+                      className="kb-mist-card p-3.5 flex flex-col items-center text-center gap-2 hover:border-[#087A50]/40 transition-colors"
+                    >
+                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#087A50] shadow-sm">
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <h3 className="font-display text-xs font-bold text-[#123D30] leading-snug">
+                        {f.title}
+                      </h3>
+                      <p className="text-[11px] text-[#202923]/70 leading-snug">{f.desc}</p>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Right: Ask the Match interactive preview */}
+            <div className="lg:col-span-5 kb-mist-card p-6 space-y-4">
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#087A50]/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#087A50]">
+                  <Bot className="h-3.5 w-3.5" aria-hidden="true" />
+                  Grounded AI Assistant
+                </span>
+                <h2 className="font-display text-2xl font-bold text-[#123D30]">
+                  Got a Cricket Question? Ask the Match.
+                </h2>
+                <p className="text-xs sm:text-sm text-[#202923]/75">
+                  Answers are computed directly from stored match deliveries — refusing unknowns
+                  instead of inventing statistics.
+                </p>
+              </div>
+
+              <form onSubmit={(e) => void handleAsk(e)} className="flex gap-2">
+                <label htmlFor="landing-ask" className="sr-only">
+                  Ask a cricket question
+                </label>
+                <input
+                  id="landing-ask"
+                  type="text"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  placeholder="What is the current score and run rate?"
+                  maxLength={240}
+                  className="min-h-[44px] flex-1 rounded-xl border border-[#123D30]/15 bg-white px-3.5 text-sm text-[#202923] placeholder:text-[#202923]/45"
+                />
+                <button
+                  type="submit"
+                  disabled={askBusy || !question.trim()}
+                  className="kb-btn-primary inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl disabled:opacity-50"
+                  aria-label="Send question"
+                >
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </form>
+
+              {askAnswer && (
+                <div className="rounded-xl bg-white border border-[#087A50]/25 p-3 text-xs leading-relaxed text-[#202923]">
+                  <strong className="text-[#087A50]">Match Assistant:</strong> {askAnswer}
+                </div>
+              )}
+
+              <Link
+                href="/match/demo?tab=ask"
+                className="kb-btn-primary inline-flex items-center gap-1.5 px-5 text-xs rounded-full min-h-[40px]"
+              >
+                Explore Ask the Match
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 5: FAN COMPETITION (Deep Green Full-Width Band) */}
+        <section className="relative overflow-hidden bg-[#123D30] text-[#F8FAF7]">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-6 space-y-5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F47A35]/20 border border-[#F47A35]/40 px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#F47A35]">
+                <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                Fan Competition
+              </span>
+              <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight">
+                Don&apos;t Just Watch. Compete.
+              </h2>
+              <p className="text-sm sm:text-base text-[#A3BBB2] max-w-lg leading-relaxed">
+                Predict every upcoming over (0–5, 6–10, or 11+ runs) before the first delivery is
+                bowled. Score 10 points for an exact bucket and 3 points for an adjacent call.
+              </p>
+
+              <div className="flex flex-wrap gap-3">
+                <Link
+                  href="/predictions"
+                  className="kb-btn-tangerine inline-flex items-center gap-2 px-6 text-sm rounded-full"
+                >
+                  Join Predictions
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/leaderboard"
+                  className="kb-btn-secondary inline-flex items-center gap-2 px-6 text-sm rounded-full"
+                >
+                  View Leaderboard
+                </Link>
+              </div>
+            </div>
+
+            <div className="lg:col-span-6 space-y-3">
+              <div className="rounded-2xl overflow-hidden border border-white/10 bg-[#081A15]/75">
+                <img
+                  src="/compete-trophy.jpg"
+                  alt="Golden cricket championship trophy"
+                  className="h-40 w-full object-cover object-right"
+                />
+                <div className="p-4 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-[#A3BBB2]">
+                    <span>Live Leaderboard</span>
+                    <span>Points</span>
+                  </div>
+                  {leaderboard.length === 0 ? (
+                    <p className="text-xs text-[#A3BBB2] py-2">
+                      No prediction entries yet. Sign up and lock the first over pick to top the table.
+                    </p>
+                  ) : (
+                    leaderboard.map((row) => (
+                      <div
+                        key={row.userId}
+                        className="flex items-center justify-between rounded-xl bg-[#123D30]/60 px-3 py-2 text-sm"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="tabular-score w-5 font-bold text-[#F47A35]">
+                            #{row.rank}
+                          </span>
+                          <span className="font-medium text-[#F8FAF7] truncate">{row.name}</span>
+                        </div>
+                        <span className="tabular-score font-bold text-[#2BC48A]">{row.points}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 6: COMMUNITY */}
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16">
+          <div className="kb-mist-card p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className="lg:col-span-8 space-y-3">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#087A50]">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                Moderated Fan Community
+              </span>
+              <h2 className="font-display text-3xl font-bold text-[#123D30]">
+                Cricket Is Better Together.
+              </h2>
+              <p className="text-sm sm:text-base text-[#202923]/75 max-w-2xl">
+                Jump into match-specific live chat rooms built for real cricket banter — safe
+                plain-text rendering, sliding-window rate limits (5 msgs / 10s), automated
+                moderation, and admin oversight.
+              </p>
+            </div>
+            <div className="lg:col-span-4 flex lg:justify-end">
+              <Link
+                href="/match/demo?tab=chat"
+                className="kb-btn-primary inline-flex items-center gap-2 px-6 text-sm rounded-full"
+              >
+                Open Live Chat
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 7: FINAL CTA BANNER */}
+        <section className="relative overflow-hidden bg-[#123D30] text-[#F8FAF7]">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-25"
@@ -147,397 +569,37 @@ export default function LandingPage() {
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#080d19]/75 via-[#080d19]/85 to-[#080d19]"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#081A15]/90 via-[#123D30]/80 to-[#081A15]/90"
           />
-
-          <div className="relative mx-auto max-w-7xl px-4 py-10 sm:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-[#B7F34A]/35 bg-[#B7F34A]/10 px-3 py-1 text-xs font-semibold text-[#B7F34A]">
-                <span className="h-2 w-2 rounded-full bg-[#B7F34A] live-dot" />
-                {ongoingCount > 0 ? `${ongoingCount} Live Match Streaming Now` : 'Live Cricket Match Centre'}
-                <span className="text-[#8995A8]">·</span>
-                <span className="text-[#F5F7FB]/90">Simulated</span>
-              </div>
-
-              <div className="space-y-3">
-                <h1 className="font-display text-4xl sm:text-6xl font-bold tracking-tight text-[#F5F7FB] leading-[1.05]">
-                  Feel the Game.{' '}
-                  <span className="text-[#B7F34A]">Live!</span>
-                </h1>
-                <p className="max-w-xl text-base sm:text-lg text-[#8995A8] leading-relaxed">
-                  Your mobile-first cricket stadium with ball-by-ball WebSocket updates,
-                  verified AI commentary, next-over predictions, grounded match Q&amp;A,
-                  and moderated fan chat — all in one fast PWA.
-                </p>
-              </div>
-
-              {/* Auth-first CTAs */}
-              <div className="flex flex-wrap items-center gap-3">
-                {user ? (
-                  <>
-                    <Link
-                      href={user.role === 'admin' ? '/admin' : '/matches'}
-                      className="kb-btn-primary inline-flex items-center justify-center gap-2 px-6 text-sm"
-                    >
-                      {user.role === 'admin' ? 'Open Admin Console' : 'Go to Ongoing Matches'}
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
-                    <Link
-                      href="/match/demo"
-                      className="kb-btn-secondary inline-flex items-center justify-center gap-2 px-5 text-sm"
-                    >
-                      Open Live Feed
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    <Link
-                      href="/login"
-                      className="kb-btn-primary inline-flex items-center justify-center gap-2 px-6 text-sm"
-                    >
-                      <LogIn className="h-4 w-4" aria-hidden="true" />
-                      Sign in
-                    </Link>
-                    <Link
-                      href="/signup"
-                      className="kb-btn-secondary inline-flex items-center justify-center gap-2 px-6 text-sm"
-                    >
-                      <UserPlus className="h-4 w-4" aria-hidden="true" />
-                      Create Account
-                    </Link>
-                    <Link
-                      href="/login?mode=admin"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#FFBE55]/35 bg-[#FFBE55]/10 px-4 min-h-[44px] text-sm font-semibold text-[#FFBE55] hover:bg-[#FFBE55]/20 transition-colors"
-                    >
-                      <Shield className="h-4 w-4" aria-hidden="true" />
-                      Login as Admin
-                    </Link>
-                  </>
-                )}
-              </div>
-
-              {/* Quick rating + users strip right in hero */}
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-1 text-xs sm:text-sm text-[#8995A8]">
-                <span className="inline-flex items-center gap-1.5">
-                  <Users className="h-4 w-4 text-[#6BA6FF]" aria-hidden="true" />
-                  <strong className="text-[#F5F7FB]">12.4k+</strong> demo fans
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Star className="h-4 w-4 fill-[#FFBE55] text-[#FFBE55]" aria-hidden="true" />
-                  <strong className="text-[#F5F7FB]">4.8/5</strong> sample rating
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Zap className="h-4 w-4 text-[#B7F34A]" aria-hidden="true" />
-                  <strong className="text-[#F5F7FB]">129 ms</strong> max WS latency (50 clients)
-                </span>
-              </div>
-            </div>
-
-            {/* Right: Live Demo Match Preview Card */}
-            <div className="lg:col-span-5">
-              <div className="kb-card border-[#2878FF]/40 bg-[#111B2D]/95 backdrop-blur-md p-5 shadow-2xl shadow-black/60 space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B7F34A]/40 bg-[#B7F34A]/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#B7F34A]">
-                    <span className="h-2 w-2 rounded-full bg-[#B7F34A] live-dot" />
-                    Ongoing Now
-                  </span>
-                  <span className="rounded-full bg-white/5 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-[#8995A8]">
-                    Simulated T20
-                  </span>
-                </div>
-
-                {loading ? (
-                  <div className="space-y-3 animate-pulse">
-                    <div className="h-5 w-3/4 rounded bg-white/10" />
-                    <div className="h-12 w-1/2 rounded bg-white/10" />
-                    <div className="h-4 w-2/3 rounded bg-white/10" />
-                  </div>
-                ) : liveMatch ? (
-                  <>
-                    <div>
-                      <h2 className="font-display text-lg font-bold text-[#F5F7FB]">
-                        {liveMatch.teamAName} vs {liveMatch.teamBName}
-                      </h2>
-                      <p className="text-xs text-[#8995A8]">{liveMatch.venue}</p>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-4 border-y border-white/10 py-3">
-                      <div>
-                        <div className="text-[11px] font-semibold uppercase tracking-wide text-[#8995A8]">
-                          {liveMatch.currentInnings === 2 ? liveMatch.teamBShort : liveMatch.teamAShort} · Inn {liveMatch.currentInnings}
-                        </div>
-                        <div className="tabular-score text-[42px] font-bold leading-none text-[#F5F7FB]">
-                          {liveMatch.runs}/{liveMatch.wickets}
-                        </div>
-                      </div>
-                      <div className="text-right text-sm text-[#8995A8] space-y-1">
-                        <div>
-                          Overs <strong className="tabular-score text-[#F5F7FB]">{liveMatch.overs}</strong>
-                        </div>
-                        <div>
-                          RR <strong className="tabular-score text-[#F5F7FB]">{liveMatch.runRate.toFixed(2)}</strong>
-                        </div>
-                      </div>
-                    </div>
-                    <p className="text-xs text-[#8995A8] truncate">
-                      {liveMatch.summaryText || 'Live simulated innings underway'}
-                    </p>
-                  </>
-                ) : (
-                  <div className="py-4 text-sm text-[#8995A8]">
-                    Live simulated feed ready — sign in to open ongoing matches.
-                  </div>
-                )}
-
-                <Link
-                  href="/match/demo"
-                  className="kb-btn-primary flex w-full items-center justify-center gap-2 text-sm"
-                >
-                  Preview Live Feed
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 2. FEATURES SECTION */}
-        <section id="features" className="mx-auto max-w-7xl px-4 py-12 sm:py-16 space-y-6">
-          <div className="max-w-2xl space-y-2">
-            <span className="text-xs font-semibold uppercase tracking-widest text-[#B7F34A]">
-              Platform Features
-            </span>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#F5F7FB]">
-              Everything You Need on Match Day
-            </h2>
-            <p className="text-sm sm:text-base text-[#8995A8]">
-              Engineered for instant live updates, fair predictions, grounded AI answers, and safe fan chat.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {features.map((feat) => {
-              const Icon = feat.icon;
-              return (
-                <article key={feat.title} className="kb-card p-5 space-y-3 hover:border-[#2878FF]/40 transition-colors">
-                  <div className={`inline-flex h-11 w-11 items-center justify-center rounded-xl border ${feat.accent}`}>
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                  <h3 className="font-display text-lg font-bold text-[#F5F7FB]">{feat.title}</h3>
-                  <p className="text-sm text-[#8995A8] leading-relaxed">{feat.desc}</p>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* 3. HOW THE FLOW WORKS */}
-        <section className="border-y border-white/10 bg-[#111B2D]/40">
-          <div className="mx-auto max-w-7xl px-4 py-12 sm:py-14 space-y-6">
-            <div className="text-center max-w-xl mx-auto space-y-1.5">
-              <span className="text-xs font-semibold uppercase tracking-widest text-[#6BA6FF]">
-                Simple Flow
-              </span>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#F5F7FB]">
-                From Sign-In to Ball-by-Ball Action
+          <div className="relative mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-14 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="space-y-1.5 text-center md:text-left">
+              <h2 className="font-display text-2xl sm:text-4xl font-bold">
+                Your Cricket Experience Starts Here.
               </h2>
+              <p className="text-sm sm:text-base text-[#A3BBB2]">
+                Follow the game. Understand every moment. Compete with the fans.
+              </p>
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {steps.map((s) => (
-                <div key={s.num} className="kb-card p-5 space-y-2">
-                  <span className="font-mono text-2xl font-bold text-[#B7F34A]">{s.num}</span>
-                  <h3 className="font-display text-base font-bold text-[#F5F7FB]">{s.title}</h3>
-                  <p className="text-sm text-[#8995A8] leading-relaxed">{s.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 4. USERS & RATINGS (clearly labelled simulated/demo metrics) */}
-        <section id="ratings" className="mx-auto max-w-7xl px-4 py-12 sm:py-16 space-y-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="space-y-1.5">
-              <span className="text-xs font-semibold uppercase tracking-widest text-[#FFBE55]">
-                Community &amp; Ratings (Demo Data)
-              </span>
-              <h2 className="font-display text-3xl font-bold text-[#F5F7FB]">
-                Loved by Cricket Fans
-              </h2>
-            </div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#FFBE55]/35 bg-[#FFBE55]/10 px-3.5 py-1.5 text-sm font-semibold text-[#FFBE55]">
-              <Star className="h-4 w-4 fill-[#FFBE55]" aria-hidden="true" />
-              4.8 / 5.0 · 2,140 sample ratings
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="kb-card p-4 text-center">
-              <div className="tabular-score text-2xl sm:text-3xl font-bold text-[#F5F7FB]">12,480</div>
-              <div className="mt-1 text-xs text-[#8995A8]">Simulated Demo Fans</div>
-            </div>
-            <div className="kb-card p-4 text-center">
-              <div className="tabular-score text-2xl sm:text-3xl font-bold text-[#FFBE55]">4.8★</div>
-              <div className="mt-1 text-xs text-[#8995A8]">Sample App Rating</div>
-            </div>
-            <div className="kb-card p-4 text-center">
-              <div className="tabular-score text-2xl sm:text-3xl font-bold text-[#3DDC84]">94,200+</div>
-              <div className="mt-1 text-xs text-[#8995A8]">Sample Predictions</div>
-            </div>
-            <div className="kb-card p-4 text-center">
-              <div className="tabular-score text-2xl sm:text-3xl font-bold text-[#6BA6FF]">60 ms</div>
-              <div className="mt-1 text-xs text-[#8995A8]">Verified p50 WS Latency</div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {DEMO_REVIEWS.map((r) => (
-              <article key={r.name} className="kb-card p-5 space-y-3">
-                <div className="flex items-center gap-0.5" aria-label={`${r.rating} out of 5 stars`}>
-                  {Array.from({ length: 5 }).map((_, idx) => (
-                    <Star
-                      key={idx}
-                      className={`h-4 w-4 ${
-                        idx < r.rating
-                          ? 'fill-[#FFBE55] text-[#FFBE55]'
-                          : 'text-[#8995A8]/40'
-                      }`}
-                      aria-hidden="true"
-                    />
-                  ))}
-                </div>
-                <p className="text-sm text-[#F5F7FB]/90 leading-relaxed">&ldquo;{r.quote}&rdquo;</p>
-                <div className="pt-1">
-                  <div className="text-sm font-semibold text-[#F5F7FB]">{r.name}</div>
-                  <div className="text-xs text-[#8995A8]">{r.tag}</div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        {/* 5. SIGN IN / CREATE ACCOUNT / ADMIN GATEWAY */}
-        <section className="mx-auto max-w-7xl px-4 pb-14">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            {/* Fan Gateway */}
-            <div className="lg:col-span-7 kb-card border-[#2878FF]/40 bg-gradient-to-br from-[#16233a] to-[#111B2D] p-6 sm:p-8 flex flex-col justify-between gap-5">
-              <div className="space-y-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#B7F34A]">
-                  <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
-                  For Cricket Fans
-                </span>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#F5F7FB]">
-                  Ready to Join the Ongoing Matches?
-                </h2>
-                <p className="text-sm text-[#8995A8] max-w-lg">
-                  Sign in if you already have an account, or create a new fan account to predict
-                  next-over totals, chat live, and track your leaderboard rank.
-                </p>
-                <ul className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1 text-xs text-[#F5F7FB]/85">
-                  <li className="inline-flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#3DDC84]" aria-hidden="true" />
-                    Free fan account
-                  </li>
-                  <li className="inline-flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#3DDC84]" aria-hidden="true" />
-                    Live predictions &amp; points
-                  </li>
-                  <li className="inline-flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#3DDC84]" aria-hidden="true" />
-                    Offline scorecard PWA
-                  </li>
-                </ul>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                <Link href="/login" className="kb-btn-primary inline-flex items-center gap-2 px-6 text-sm">
-                  <LogIn className="h-4 w-4" aria-hidden="true" />
-                  Sign in
-                </Link>
-                <Link href="/signup" className="kb-btn-secondary inline-flex items-center gap-2 px-6 text-sm">
-                  <UserPlus className="h-4 w-4" aria-hidden="true" />
-                  Create New Account
-                </Link>
-              </div>
-            </div>
-
-            {/* Admin Gateway */}
-            <div className="lg:col-span-5 kb-card border-[#FFBE55]/35 bg-gradient-to-br from-[#231f16]/70 to-[#111B2D] p-6 sm:p-8 flex flex-col justify-between gap-5">
-              <div className="space-y-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#FFBE55]">
-                  <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-                  For Match Admins
-                </span>
-                <h2 className="font-display text-2xl font-bold text-[#F5F7FB]">
-                  Manage the Live Simulator
-                </h2>
-                <p className="text-sm text-[#8995A8]">
-                  Start, stop, or step deliveries, watch simulator heartbeat, sequence numbers,
-                  connected WebSocket clients, and AI provider quota. Role is verified strictly on the server.
-                </p>
-              </div>
+            <div className="flex flex-wrap items-center justify-center gap-3 shrink-0">
               <Link
-                href="/login?mode=admin"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#FFBE55]/50 bg-[#FFBE55]/15 px-6 min-h-[44px] text-sm font-semibold text-[#FFBE55] hover:bg-[#FFBE55]/25 transition-colors w-full sm:w-fit"
+                href="/auth"
+                className="kb-btn-tangerine inline-flex items-center gap-2 px-6 text-sm rounded-full"
               >
-                <Shield className="h-4 w-4" aria-hidden="true" />
-                Login as Admin
+                Get Started
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/matches"
+                className="kb-btn-secondary inline-flex items-center gap-2 px-6 text-sm rounded-full"
+              >
+                Explore Matches
               </Link>
             </div>
           </div>
         </section>
       </main>
 
-      {/* 6. FOOTER WITH USERS, RATINGS & DISCLAIMER */}
-      <footer className="border-t border-white/10 bg-[#060a14]">
-        <div className="mx-auto max-w-7xl px-4 py-10 space-y-8">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-            <div className="md:col-span-5 space-y-3">
-              <img src="/krikbuzz-logo.svg" alt="Krikbuzz Live" className="h-9 w-auto" />
-              <p className="text-sm text-[#8995A8] max-w-sm">
-                Feel the Game. Live! Mobile-first cricket match centre powered by WebSockets,
-                grounded AI, and an offline-capable scorecard.
-              </p>
-              <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-[#F5F7FB]/90">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1">
-                  <Users className="h-3.5 w-3.5 text-[#6BA6FF]" aria-hidden="true" />
-                  12,480 demo users
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FFBE55]/30 bg-[#FFBE55]/10 px-3 py-1 text-[#FFBE55]">
-                  <Star className="h-3.5 w-3.5 fill-[#FFBE55]" aria-hidden="true" />
-                  4.8 / 5.0 sample rating
-                </span>
-              </div>
-            </div>
-
-            <div className="md:col-span-3 space-y-2.5 text-sm">
-              <h3 className="font-display font-bold text-[#F5F7FB]">App</h3>
-              <ul className="space-y-1.5 text-[#8995A8]">
-                <li><Link href="/matches" className="hover:text-[#F5F7FB]">Ongoing Matches</Link></li>
-                <li><Link href="/match/demo" className="hover:text-[#F5F7FB]">Live Match Centre</Link></li>
-                <li><Link href="#features" className="hover:text-[#F5F7FB]">Features</Link></li>
-                <li><Link href="#ratings" className="hover:text-[#F5F7FB]">Users &amp; Ratings</Link></li>
-              </ul>
-            </div>
-
-            <div className="md:col-span-4 space-y-2.5 text-sm">
-              <h3 className="font-display font-bold text-[#F5F7FB]">Account Access</h3>
-              <ul className="space-y-1.5 text-[#8995A8]">
-                <li><Link href="/login" className="hover:text-[#F5F7FB]">Fan Sign in</Link></li>
-                <li><Link href="/signup" className="hover:text-[#F5F7FB]">Create New Account</Link></li>
-                <li><Link href="/login?mode=admin" className="hover:text-[#FFBE55]">Login as Admin</Link></li>
-                <li><Link href="/profile" className="hover:text-[#F5F7FB]">Profile &amp; Points</Link></li>
-              </ul>
-            </div>
-          </div>
-
-          <div className="border-t border-white/10 pt-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#8995A8]">
-            <p className="font-medium text-[#F5F7FB]/80">
-              All data is simulated — fictional teams, players, schedules, user counts, ratings, and scores.
-            </p>
-            <p>© {new Date().getFullYear()} Krikbuzz Live · No video streaming</p>
-          </div>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

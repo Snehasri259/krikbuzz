@@ -90,6 +90,47 @@ export class InMemoryStore implements AppStore {
     });
   }
 
+  async listUsers(query?: string): Promise<Array<UserRecord & { predictionsCount: number; chatCount: number }>> {
+    const q = query?.trim().toLowerCase();
+    return Array.from(this.users.values())
+      .filter((u) => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, 200)
+      .map((u) => {
+        let predictionsCount = 0;
+        for (const p of this.predictions.values()) {
+          if (p.userId === u.id) predictionsCount += 1;
+        }
+        let chatCount = 0;
+        for (const list of this.chatByMatch.values()) {
+          for (const c of list) {
+            if (c.userId === u.id) chatCount += 1;
+          }
+        }
+        return { ...u, predictionsCount, chatCount };
+      });
+  }
+
+  async updateUserRole(id: string, role: Role): Promise<UserRecord> {
+    const user = this.users.get(id);
+    if (!user) throw new StoreError('User not found.', 'NOT_FOUND');
+    user.role = role;
+    return { ...user };
+  }
+
+  async updateUserName(id: string, name: string): Promise<UserRecord> {
+    const user = this.users.get(id);
+    if (!user) throw new StoreError('User not found.', 'NOT_FOUND');
+    user.name = name;
+    return { ...user };
+  }
+
+  async updateUserPassword(id: string, passwordHash: string): Promise<void> {
+    const user = this.users.get(id);
+    if (!user) throw new StoreError('User not found.', 'NOT_FOUND');
+    user.passwordHash = passwordHash;
+  }
+
   async listMatches(status?: MatchStatus): Promise<MatchRecord[]> {
     const all = Array.from(this.matches.values());
     const filtered = status ? all.filter((m) => m.status === status) : all;
@@ -116,6 +157,132 @@ export class InMemoryStore implements AppStore {
     if (!this.ballsByMatch.has(saved.id)) this.ballsByMatch.set(saved.id, []);
     if (!this.chatByMatch.has(saved.id)) this.chatByMatch.set(saved.id, []);
     return { ...saved };
+  }
+
+  async updateMatch(
+    id: string,
+    patch: Partial<
+      Pick<
+        MatchRecord,
+        | 'title'
+        | 'shortTitle'
+        | 'venue'
+        | 'format'
+        | 'status'
+        | 'simulated'
+        | 'teamAName'
+        | 'teamAShort'
+        | 'teamBName'
+        | 'teamBShort'
+        | 'tossText'
+        | 'startTime'
+        | 'summaryText'
+        | 'currentInnings'
+        | 'target'
+      >
+    >
+  ): Promise<MatchRecord> {
+    const match = this.matches.get(id);
+    if (!match) throw new StoreError('Match not found.', 'NOT_FOUND');
+    Object.assign(match, patch);
+    match.updatedAt = new Date();
+    return { ...match };
+  }
+
+  async deleteMatch(id: string): Promise<void> {
+    if (!this.matches.has(id)) throw new StoreError('Match not found.', 'NOT_FOUND');
+    this.matches.delete(id);
+    this.ballsByMatch.delete(id);
+    this.chatByMatch.delete(id);
+    this.simulators.delete(id);
+  }
+
+  async recordManualBall(input: {
+    matchId: string;
+    innings: number;
+    runsBat: number;
+    extrasRuns: number;
+    extraType: 'wide' | 'noball' | null;
+    isWicket: boolean;
+    wicketType: 'bowled' | 'caught' | 'lbw' | 'run out' | 'stumped' | null;
+    batter: string;
+    nonStriker: string;
+    bowler: string;
+    dismissed: string | null;
+    teamBatting: string;
+    commentary: string;
+    summaryText?: string;
+  }): Promise<{ ball: BallRecord; match: MatchRecord }> {
+    const match = this.matches.get(input.matchId);
+    if (!match) throw new StoreError('Match not found.', 'NOT_FOUND');
+    const list = this.ballsByMatch.get(input.matchId) ?? [];
+    const sim = this.simulators.get(input.matchId);
+    const lastSeq = list.length > 0 ? list[list.length - 1].seq : 0;
+    const nextSeq = Math.max(sim?.lastSeq ?? 0, lastSeq) + 1;
+    const legal = input.extraType !== 'wide' && input.extraType !== 'noball';
+    const totalRuns = input.runsBat + input.extrasRuns;
+    const over = Math.floor(match.legalBalls / 6) + 1;
+    const ballInOver = legal ? (match.legalBalls % 6) + 1 : match.legalBalls % 6;
+    const nextRuns = match.runs + totalRuns;
+    const nextWickets = Math.min(10, match.wickets + (input.isWicket ? 1 : 0));
+    const nextLegalBalls = match.legalBalls + (legal ? 1 : 0);
+    const now = new Date();
+
+    const ball: BallRecord = {
+      id: randomUUID(),
+      matchId: input.matchId,
+      seq: nextSeq,
+      cycle: match.currentCycle,
+      innings: input.innings,
+      over,
+      ballInOver,
+      legal,
+      runsBat: input.runsBat,
+      extrasRuns: input.extrasRuns,
+      extraType: input.extraType,
+      totalRuns,
+      isWicket: input.isWicket,
+      wicketType: input.isWicket ? input.wicketType : null,
+      batter: input.batter,
+      nonStriker: input.nonStriker,
+      bowler: input.bowler,
+      dismissed: input.isWicket ? (input.dismissed ?? input.batter) : null,
+      teamBatting: input.teamBatting,
+      scoreRuns: nextRuns,
+      scoreWickets: nextWickets,
+      scoreLegalBalls: nextLegalBalls,
+      commentary: input.commentary,
+      commentarySource: 'admin',
+      createdAt: now
+    };
+    list.push(ball);
+    this.ballsByMatch.set(input.matchId, list);
+
+    if (match.status === 'upcoming') match.status = 'live';
+    match.currentInnings = input.innings;
+    match.runs = nextRuns;
+    match.wickets = nextWickets;
+    match.legalBalls = nextLegalBalls;
+    match.summaryText = input.summaryText ?? `${input.teamBatting} ${nextRuns}/${nextWickets}`;
+    match.updatedAt = now;
+    if (sim) {
+      sim.lastSeq = nextSeq;
+      sim.heartbeatAt = now;
+    }
+    return { ball: { ...ball }, match: { ...match } };
+  }
+
+  async getRecentKeyBalls(limit = 20): Promise<BallRecord[]> {
+    const all: BallRecord[] = [];
+    for (const list of this.ballsByMatch.values()) {
+      for (const b of list) {
+        if (b.isWicket || b.runsBat >= 4) all.push(b);
+      }
+    }
+    return all
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit)
+      .map((b) => ({ ...b }));
   }
 
   async getBallsSince(matchId: string, sinceSeq: number, limit = 500): Promise<BallRecord[]> {
@@ -424,5 +591,96 @@ export class InMemoryStore implements AppStore {
   async getRecentChatMessages(matchId: string, limit = 50): Promise<ChatMessageRecord[]> {
     const list = this.chatByMatch.get(matchId) ?? [];
     return list.slice(-limit).map((m) => ({ ...m }));
+  }
+
+  async listAllChatMessages(matchId?: string, limit = 100): Promise<ChatMessageRecord[]> {
+    const all: ChatMessageRecord[] = [];
+    for (const [mId, list] of this.chatByMatch.entries()) {
+      if (matchId && mId !== matchId) continue;
+      for (const msg of list) all.push(msg);
+    }
+    return all
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit)
+      .map((m) => ({ ...m }));
+  }
+
+  async deleteChatMessage(id: string): Promise<ChatMessageRecord> {
+    for (const [mId, list] of this.chatByMatch.entries()) {
+      const idx = list.findIndex((m) => m.id === id);
+      if (idx !== -1) {
+        const [removed] = list.splice(idx, 1);
+        this.chatByMatch.set(mId, list);
+        return { ...removed };
+      }
+    }
+    throw new StoreError('Chat message not found.', 'NOT_FOUND');
+  }
+
+  async getGlobalLeaderboard(limit = 50): Promise<LeaderboardEntry[]> {
+    const agg = new Map<
+      string,
+      { userId: string; name: string; points: number; exactHits: number; total: number; settled: number }
+    >();
+    for (const pred of this.predictions.values()) {
+      const user = this.users.get(pred.userId);
+      if (!user) continue;
+      const row = agg.get(user.id) ?? {
+        userId: user.id,
+        name: user.name,
+        points: 0,
+        exactHits: 0,
+        total: 0,
+        settled: 0
+      };
+      row.total += 1;
+      if (pred.settled) {
+        row.settled += 1;
+        row.points += pred.points ?? 0;
+        if (pred.exactHit) row.exactHits += 1;
+      }
+      agg.set(user.id, row);
+    }
+    return Array.from(agg.values())
+      .sort(
+        (a, b) =>
+          b.points - a.points ||
+          b.exactHits - a.exactHits ||
+          a.userId.localeCompare(b.userId)
+      )
+      .slice(0, limit)
+      .map((row, idx) => ({
+        rank: idx + 1,
+        userId: row.userId,
+        name: row.name,
+        points: row.points,
+        exactHits: row.exactHits,
+        totalPredictions: row.total,
+        settledPredictions: row.settled
+      }));
+  }
+
+  async getAdminOverviewCounts() {
+    const allMatches = Array.from(this.matches.values());
+    const allUsers = Array.from(this.users.values());
+    const allPreds = Array.from(this.predictions.values());
+    let totalChatMessages = 0;
+    for (const list of this.chatByMatch.values()) totalChatMessages += list.length;
+    let totalBalls = 0;
+    for (const list of this.ballsByMatch.values()) totalBalls += list.length;
+
+    return {
+      totalMatches: allMatches.length,
+      liveMatches: allMatches.filter((m) => m.status === 'live').length,
+      upcomingMatches: allMatches.filter((m) => m.status === 'upcoming').length,
+      completedMatches: allMatches.filter((m) => m.status === 'completed').length,
+      totalUsers: allUsers.length,
+      fanCount: allUsers.filter((u) => u.role === 'fan').length,
+      adminCount: allUsers.filter((u) => u.role === 'admin').length,
+      totalPredictions: allPreds.length,
+      settledPredictions: allPreds.filter((p) => p.settled).length,
+      totalChatMessages,
+      totalBalls
+    };
   }
 }

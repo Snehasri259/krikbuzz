@@ -1,9 +1,10 @@
-const CACHE_NAME = 'krikbuzz-live-v1';
+const CACHE_NAME = 'krikbuzz-live-v2';
 const STATIC_ASSETS = [
   '/',
   '/matches',
   '/match/demo',
   '/krikbuzz-logo.svg',
+  '/krikbuzz-logo-light.svg',
   '/icon.svg',
   '/icon-192.png',
   '/icon-512.png',
@@ -32,6 +33,9 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
+  // Never intercept Next.js build chunks — avoids stale chunk hydration errors across rebuilds
+  if (url.pathname.startsWith('/_next/')) return;
+
   // Cache match snapshots (network-first) so the offline scorecard always has the latest saved state
   if (url.pathname.includes('/api/matches/') && url.pathname.endsWith('/snapshot')) {
     event.respondWith(
@@ -48,12 +52,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin navigations & static assets: network-first with cache fallback
+  // Same-origin navigations & public assets: network-first with cache fallback
   if (url.origin === self.location.origin) {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          if (res.ok && (request.mode === 'navigate' || url.pathname.match(/\.(js|css|svg|png|ico|webmanifest)$/))) {
+          if (res.ok && (request.mode === 'navigate' || url.pathname.match(/\.(svg|png|jpg|ico|webmanifest)$/))) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }

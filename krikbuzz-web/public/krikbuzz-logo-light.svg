@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 120" role="img" aria-label="Krikbuzz Live">
+  <g transform="translate(8, 12)">
+    <g stroke-linecap="round" stroke-width="6" fill="none">
+      <path d="M8 34H30" stroke="#087A50"/>
+      <path d="M2 48H26" stroke="#F47A35"/>
+      <path d="M8 62H30" stroke="#087A50"/>
+    </g>
+    <circle cx="58" cy="48" r="24" fill="#087A50"/>
+    <path d="M50 26Q64 48 50 70M60 25Q74 48 60 71" stroke="#F8FAF7" stroke-width="2.4" stroke-dasharray="3.5 3.5" fill="none"/>
+  </g>
+  <text x="108" y="69" font-family="'Space Grotesk',Arial,sans-serif" font-weight="700" font-size="48" letter-spacing="-1.5" fill="#123D30">KRIK<tspan fill="#087A50">BUZZ</tspan></text>
+  <rect x="378" y="34" width="76" height="36" rx="10" fill="#F47A35"/>
+  <text x="416" y="59" text-anchor="middle" font-family="'Space Grotesk',Arial,sans-serif" font-weight="700" font-size="20" letter-spacing="0.5" fill="#FFFFFF">LIVE</text>
+  <text x="110" y="96" font-family="Inter,Arial,sans-serif" font-weight="500" font-size="16" fill="#496058">Feel the Game. Live!</text>
+</svg>

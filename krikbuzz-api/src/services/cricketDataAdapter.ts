@@ -150,6 +150,7 @@ export class CricketDataAdapter {
   private listCache: CacheEntry<ExternalMatchSummary[]> | null = null;
   private detailCache = new Map<string, CacheEntry<ExternalMatchSummary>>();
   private scorecardCache = new Map<string, CacheEntry<ExternalMatchScorecard>>();
+  private genericCache = new Map<string, CacheEntry<unknown>>();
   private lastSignature = new Map<string, string>();
 
   constructor(config: CricketDataAdapterConfig) {
@@ -506,6 +507,105 @@ export class CricketDataAdapter {
         fetchedAt: new Date(now).toISOString(),
         quota: this.getQuotaInfo(),
         match: full
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Generic TTL-cached CricketData.org GET proxy for countries, series, series_info,
+   * matches, players, and players_info. Never exposes the API key and gracefully
+   * falls back to stale cache on errors or quota exhaustion.
+   */
+  async fetchCachedEndpoint(
+    endpoint: 'countries' | 'series' | 'series_info' | 'matches' | 'players' | 'players_info',
+    params: { id?: string; search?: string; offset?: number } = {},
+    ttlMs = 15 * 60 * 1000
+  ): Promise<{
+    configured: boolean;
+    cached: boolean;
+    fallback: boolean;
+    fetchedAt: string | null;
+    quota: ExternalQuotaInfo;
+    data: unknown;
+    message?: string;
+  }> {
+    this.rollQuotaIfNeeded();
+    if (!this.isConfigured()) {
+      return {
+        configured: false,
+        cached: false,
+        fallback: true,
+        fetchedAt: null,
+        quota: this.getQuotaInfo(),
+        data: [],
+        message: 'CRICAPI_KEY not configured; use simulated data.'
+      };
+    }
+
+    const offset = Number.isFinite(params.offset) && (params.offset ?? 0) >= 0 ? Math.floor(params.offset ?? 0) : 0;
+    const search = (params.search ?? '').trim();
+    const id = (params.id ?? '').trim();
+    const cacheKey = `${endpoint}|offset=${offset}|search=${search.toLowerCase()}|id=${id}`;
+    const now = Date.now();
+    const cached = this.genericCache.get(cacheKey);
+    if (cached && now - cached.fetchedAt < ttlMs) {
+      return {
+        configured: true,
+        cached: true,
+        fallback: false,
+        fetchedAt: new Date(cached.fetchedAt).toISOString(),
+        quota: this.getQuotaInfo(),
+        data: cached.data
+      };
+    }
+
+    if (this.hitsToday >= this.dailyLimit) {
+      return {
+        configured: true,
+        cached: Boolean(cached),
+        fallback: true,
+        fetchedAt: cached ? new Date(cached.fetchedAt).toISOString() : null,
+        quota: this.getQuotaInfo(),
+        data: cached?.data ?? [],
+        message: 'Daily CricketData.org safety quota reached; falling back to cached/simulated data.'
+      };
+    }
+
+    const qs = new URLSearchParams({ apikey: this.apiKey, offset: String(offset) });
+    if (search) qs.set('search', search);
+    if (id) qs.set('id', id);
+    const url = `https://api.cricapi.com/v1/${endpoint}?${qs.toString()}`;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      this.hitsToday += 1;
+      const res = await this.fetchImpl(url, { signal: controller.signal });
+      if (!res.ok) throw new Error(`CricketData.org HTTP ${res.status}`);
+      const json = (await res.json()) as { status?: string; data?: unknown; reason?: string };
+      if (json.status !== 'success') {
+        throw new Error(json.reason || 'Unexpected CricketData.org response.');
+      }
+      this.genericCache.set(cacheKey, { data: json.data ?? [], fetchedAt: now });
+      return {
+        configured: true,
+        cached: false,
+        fallback: false,
+        fetchedAt: new Date(now).toISOString(),
+        quota: this.getQuotaInfo(),
+        data: json.data ?? []
+      };
+    } catch (err) {
+      return {
+        configured: true,
+        cached: Boolean(cached),
+        fallback: true,
+        fetchedAt: cached ? new Date(cached.fetchedAt).toISOString() : null,
+        quota: this.getQuotaInfo(),
+        data: cached?.data ?? [],
+        message: err instanceof Error ? err.message : 'External API unavailable; fallback active.'
       };
     } finally {
       clearTimeout(timer);

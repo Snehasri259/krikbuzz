@@ -292,3 +292,71 @@ export interface ExternalQuotaInfo {
   listCacheMs: number;
   detailCacheMs: number;
 }
+
+export interface AppNotification {
+  id: string;
+  kind: 'announcement' | 'wicket' | 'boundary' | 'match_start' | 'match_result';
+  title: string;
+  body: string;
+  matchId?: string;
+  createdAt: string;
+}
+
+export interface AdminOverview {
+  totalMatches: number;
+  liveMatches: number;
+  upcomingMatches: number;
+  completedMatches: number;
+  totalUsers: number;
+  fanCount: number;
+  adminCount: number;
+  totalPredictions: number;
+  settledPredictions: number;
+  totalChatMessages: number;
+  totalBalls: number;
+  connectedClients: number;
+  recentChat: ChatMessage[];
+}
+
+export interface AdminUserRow {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  createdAt: string;
+  predictionsCount: number;
+  chatCount: number;
+}
+
+export interface MatchFormPayload {
+  id?: string;
+  title: string;
+  shortTitle: string;
+  venue: string;
+  format: 'T20' | 'ODI' | 'TEST';
+  status: MatchStatus;
+  simulated: boolean;
+  teamAName: string;
+  teamAShort: string;
+  teamBName: string;
+  teamBShort: string;
+  tossText: string;
+  summaryText: string;
+  target: number | null;
+}
+
+export interface ManualScorePayload {
+  innings: number;
+  runsBat: number;
+  extrasRuns: number;
+  extraType: 'wide' | 'noball' | null;
+  isWicket: boolean;
+  wicketType: 'bowled' | 'caught' | 'lbw' | 'run out' | 'stumped' | null;
+  batter: string;
+  nonStriker: string;
+  bowler: string;
+  dismissed: string | null;
+  teamBatting: string;
+  commentary: string;
+  summaryText?: string;
+}

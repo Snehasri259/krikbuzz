@@ -300,6 +300,35 @@ export class WsHub {
     });
   }
 
+  broadcastChatDeleted(matchId: string, messageId: string): void {
+    this.broadcastJson(matchId, {
+      type: 'chat_deleted',
+      matchId,
+      messageId
+    });
+  }
+
+  broadcastAnnouncement(notification: {
+    id: string;
+    title: string;
+    body: string;
+    kind: 'announcement' | 'wicket' | 'match_start' | 'match_result';
+    matchId?: string;
+    createdAt: string;
+  }): void {
+    const encoded = JSON.stringify({
+      type: 'notification',
+      notification
+    });
+    for (const room of this.rooms.values()) {
+      for (const session of room) {
+        if (session.ws.readyState === WebSocket.OPEN) {
+          session.ws.send(encoded);
+        }
+      }
+    }
+  }
+
   private broadcastJson(matchId: string, payload: unknown): void {
     const room = this.rooms.get(matchId);
     if (!room || room.size === 0) return;
