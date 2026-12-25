@@ -2,6 +2,9 @@ import {
   AskResponse,
   BallEvent,
   ChatMessage,
+  ExternalMatchScorecard,
+  ExternalMatchSummary,
+  ExternalQuotaInfo,
   LeaderboardEntry,
   MatchSnapshot,
   MatchSummary,
@@ -150,5 +153,25 @@ export const api = {
       `/api/matches/${encodeURIComponent(matchId)}/simulate`,
       { method: 'POST', body: JSON.stringify({ action }) },
       token
-    )
+    ),
+
+  getExternalMatches: () =>
+    apiFetch<{
+      configured: boolean;
+      cached: boolean;
+      fetchedAt: string | null;
+      quota?: ExternalQuotaInfo;
+      matches: ExternalMatchSummary[];
+      message?: string;
+    }>('/api/external/matches'),
+
+  getExternalScorecard: (matchId: string) =>
+    apiFetch<{
+      configured: boolean;
+      cached: boolean;
+      fetchedAt: string | null;
+      quota?: ExternalQuotaInfo;
+      match: ExternalMatchScorecard | null;
+      message?: string;
+    }>(`/api/external/matches/${encodeURIComponent(matchId)}/scorecard`)
 };

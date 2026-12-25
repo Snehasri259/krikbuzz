@@ -23,6 +23,38 @@ export interface ExternalMatchSummary {
   matchEnded: boolean;
 }
 
+export interface ExternalScorecardInning {
+  inning: string;
+  batting: Array<{
+    batsman: string;
+    dismissal: string;
+    runs: number;
+    balls: number;
+    fours: number;
+    sixes: number;
+    strikeRate: number;
+  }>;
+  bowling: Array<{
+    bowler: string;
+    overs: number;
+    maidens: number;
+    runs: number;
+    wickets: number;
+    economy: number;
+  }>;
+  extras: {
+    total: number;
+    wides: number;
+    noBalls: number;
+    byes: number;
+    legByes: number;
+  };
+}
+
+export interface ExternalMatchScorecard extends ExternalMatchSummary {
+  scorecard: ExternalScorecardInning[];
+}
+
 export interface ExternalQuotaInfo {
   configured: boolean;
   provider: 'cricketdata.org';
@@ -117,6 +149,7 @@ export class CricketDataAdapter {
   private hitsToday = 0;
   private listCache: CacheEntry<ExternalMatchSummary[]> | null = null;
   private detailCache = new Map<string, CacheEntry<ExternalMatchSummary>>();
+  private scorecardCache = new Map<string, CacheEntry<ExternalMatchScorecard>>();
   private lastSignature = new Map<string, string>();
 
   constructor(config: CricketDataAdapterConfig) {
@@ -328,6 +361,151 @@ export class CricketDataAdapter {
         fetchedAt: new Date(now).toISOString(),
         quota: this.getQuotaInfo(),
         match: normalized
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async getMatchScorecard(matchId: string): Promise<{
+    configured: boolean;
+    cached: boolean;
+    fetchedAt: string | null;
+    quota: ExternalQuotaInfo;
+    match: ExternalMatchScorecard | null;
+    message?: string;
+  }> {
+    this.rollQuotaIfNeeded();
+    if (!this.isConfigured()) {
+      return {
+        configured: false,
+        cached: false,
+        fetchedAt: null,
+        quota: this.getQuotaInfo(),
+        match: null,
+        message: 'Set CRICAPI_KEY in krikbuzz-api/.env to fetch real match scorecards.'
+      };
+    }
+
+    const now = Date.now();
+    const cached = this.scorecardCache.get(matchId);
+    if (cached && now - cached.fetchedAt < this.detailCacheMs) {
+      return {
+        configured: true,
+        cached: true,
+        fetchedAt: new Date(cached.fetchedAt).toISOString(),
+        quota: this.getQuotaInfo(),
+        match: cached.data
+      };
+    }
+
+    if (this.hitsToday >= this.dailyLimit) {
+      return {
+        configured: true,
+        cached: true,
+        fetchedAt: cached ? new Date(cached.fetchedAt).toISOString() : null,
+        quota: this.getQuotaInfo(),
+        match: cached?.data ?? null,
+        message: 'Daily CricketData.org safety quota reached; serving last cached scorecard.'
+      };
+    }
+
+    const url = `https://api.cricapi.com/v1/match_scorecard?apikey=${encodeURIComponent(this.apiKey)}&id=${encodeURIComponent(matchId)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      this.hitsToday += 1;
+      const res = await this.fetchImpl(url, { signal: controller.signal });
+      if (!res.ok) {
+        throw new Error(`CricketData.org HTTP ${res.status}`);
+      }
+      const json = (await res.json()) as {
+        status?: string;
+        reason?: string;
+        data?: CricApiRawMatch & {
+          scorecard?: Array<{
+            inning?: string;
+            batting?: Array<{
+              batsman?: { name?: string };
+              'dismissal-text'?: string;
+              r?: number;
+              b?: number;
+              '4s'?: number;
+              '6s'?: number;
+              sr?: number;
+            }>;
+            bowling?: Array<{
+              bowler?: { name?: string };
+              o?: number;
+              m?: number;
+              r?: number;
+              w?: number;
+              eco?: number;
+            }>;
+            extras?: { t?: number; w?: number; nb?: number; b?: number; lb?: number };
+          }>;
+        };
+      };
+      if (json.status !== 'success' || !json.data) {
+        throw new Error(json.reason || 'Scorecard unavailable on CricketData.org.');
+      }
+
+      const base = normalizeCricApiMatch(json.data);
+      if (!base) {
+        return {
+          configured: true,
+          cached: false,
+          fetchedAt: new Date(now).toISOString(),
+          quota: this.getQuotaInfo(),
+          match: null,
+          message: 'Invalid match payload returned by CricketData.org.'
+        };
+      }
+
+      const scorecard: ExternalScorecardInning[] = Array.isArray(json.data.scorecard)
+        ? json.data.scorecard.map((inn) => ({
+            inning: typeof inn.inning === 'string' ? inn.inning : 'Innings',
+            batting: Array.isArray(inn.batting)
+              ? inn.batting.map((b) => ({
+                  batsman: b.batsman?.name ?? 'Batter',
+                  dismissal: b['dismissal-text'] ?? 'not out',
+                  runs: Number(b.r ?? 0),
+                  balls: Number(b.b ?? 0),
+                  fours: Number(b['4s'] ?? 0),
+                  sixes: Number(b['6s'] ?? 0),
+                  strikeRate: Number(b.sr ?? 0)
+                }))
+              : [],
+            bowling: Array.isArray(inn.bowling)
+              ? inn.bowling.map((bw) => ({
+                  bowler: bw.bowler?.name ?? 'Bowler',
+                  overs: Number(bw.o ?? 0),
+                  maidens: Number(bw.m ?? 0),
+                  runs: Number(bw.r ?? 0),
+                  wickets: Number(bw.w ?? 0),
+                  economy: Number(bw.eco ?? 0)
+                }))
+              : [],
+            extras: {
+              total: Number(inn.extras?.t ?? 0),
+              wides: Number(inn.extras?.w ?? 0),
+              noBalls: Number(inn.extras?.nb ?? 0),
+              byes: Number(inn.extras?.b ?? 0),
+              legByes: Number(inn.extras?.lb ?? 0)
+            }
+          }))
+        : [];
+
+      const full: ExternalMatchScorecard = { ...base, scorecard };
+      this.scorecardCache.set(matchId, { data: full, fetchedAt: now });
+      this.emitIfChanged(base);
+
+      return {
+        configured: true,
+        cached: false,
+        fetchedAt: new Date(now).toISOString(),
+        quota: this.getQuotaInfo(),
+        match: full
       };
     } finally {
       clearTimeout(timer);

@@ -270,6 +270,15 @@ export function createApp(deps: AppDependencies) {
     res.json(result);
   });
 
+  app.get('/api/external/matches/:id/scorecard', async (req, res) => {
+    if (!deps.externalFeed) {
+      res.status(404).json({ error: 'External feed adapter not enabled.' });
+      return;
+    }
+    const result = await deps.externalFeed.getMatchScorecard(paramId(req));
+    res.json(result);
+  });
+
   app.use((_req, res) => {
     res.status(404).json({ error: 'Route not found.' });
   });

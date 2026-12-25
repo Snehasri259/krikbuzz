@@ -226,3 +226,69 @@ export interface AskResponse {
   refused: boolean;
   category: string;
 }
+
+export interface ExternalScoreInning {
+  inning: string;
+  runs: number;
+  wickets: number;
+  overs: number;
+}
+
+export interface ExternalMatchSummary {
+  id: string;
+  source: 'cricketdata.org';
+  simulated: false;
+  name: string;
+  matchType: string;
+  statusText: string;
+  status: MatchStatus;
+  venue: string;
+  dateTimeGmt: string | null;
+  teams: string[];
+  score: ExternalScoreInning[];
+  matchStarted: boolean;
+  matchEnded: boolean;
+}
+
+export interface ExternalScorecardInning {
+  inning: string;
+  batting: Array<{
+    batsman: string;
+    dismissal: string;
+    runs: number;
+    balls: number;
+    fours: number;
+    sixes: number;
+    strikeRate: number;
+  }>;
+  bowling: Array<{
+    bowler: string;
+    overs: number;
+    maidens: number;
+    runs: number;
+    wickets: number;
+    economy: number;
+  }>;
+  extras: {
+    total: number;
+    wides: number;
+    noBalls: number;
+    byes: number;
+    legByes: number;
+  };
+}
+
+export interface ExternalMatchScorecard extends ExternalMatchSummary {
+  scorecard: ExternalScorecardInning[];
+}
+
+export interface ExternalQuotaInfo {
+  configured: boolean;
+  provider: 'cricketdata.org';
+  date: string;
+  hitsToday: number;
+  dailyLimit: number;
+  remainingToday: number;
+  listCacheMs: number;
+  detailCacheMs: number;
+}
