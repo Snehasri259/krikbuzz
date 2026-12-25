@@ -1,9 +1,11 @@
+import { randomUUID } from 'crypto';
 import http from 'http';
 import { URL } from 'url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { BallRecord, ChatMessageRecord, LeaderboardEntry } from '../domain/types';
 import { computeRunRate, formatOvers } from '../domain/cricket';
 import { AppStore } from '../lib/store';
+import { WsBusMessage, WsPubSubBus } from './wsPubSub';
 
 export interface WsBallEvent {
   type: 'ball';
@@ -82,8 +84,71 @@ export class WsHub {
   private wss: WebSocketServer | null = null;
   private rooms = new Map<string, Set<ClientSession>>();
   private pingInterval: NodeJS.Timeout | null = null;
+  public readonly instanceId: string;
 
-  constructor(private readonly store: AppStore) {}
+  constructor(
+    private readonly store: AppStore,
+    private readonly pubSub?: WsPubSubBus,
+    instanceId?: string
+  ) {
+    this.instanceId = instanceId ?? randomUUID();
+    if (this.pubSub) {
+      this.pubSub.subscribe((msg) => this.handleRemoteMessage(msg));
+    }
+  }
+
+  getClusterMode(): 'single' | 'memory' | 'redis' {
+    return this.pubSub?.mode ?? 'single';
+  }
+
+  private handleRemoteMessage(msg: WsBusMessage): void {
+    // Ignore our own published messages — local sockets already received them directly
+    if (msg.originId === this.instanceId) return;
+
+    if (msg.matchId === null) {
+      const encoded = JSON.stringify(msg.payload);
+      for (const room of this.rooms.values()) {
+        for (const session of room) {
+          if (session.ws.readyState === WebSocket.OPEN) {
+            session.ws.send(encoded);
+          }
+        }
+      }
+      return;
+    }
+
+    if (msg.kind === 'ball') {
+      this.deliverLocalBall(msg.payload as WsBallEvent);
+    } else {
+      this.deliverLocalJson(msg.matchId, msg.payload);
+    }
+  }
+
+  private deliverLocalBall(event: WsBallEvent): void {
+    const room = this.rooms.get(event.matchId);
+    if (!room || room.size === 0) return;
+    const encoded = JSON.stringify(event);
+    for (const session of room) {
+      if (session.ws.readyState !== WebSocket.OPEN) continue;
+      if (session.buffering) {
+        session.buffer.push(event);
+      } else if (event.seq > session.lastSentSeq) {
+        session.ws.send(encoded);
+        session.lastSentSeq = event.seq;
+      }
+    }
+  }
+
+  private deliverLocalJson(matchId: string, payload: unknown): void {
+    const room = this.rooms.get(matchId);
+    if (!room || room.size === 0) return;
+    const encoded = JSON.stringify(payload);
+    for (const session of room) {
+      if (session.ws.readyState === WebSocket.OPEN) {
+        session.ws.send(encoded);
+      }
+    }
+  }
 
   attach(server: http.Server): void {
     this.wss = new WebSocketServer({
@@ -227,20 +292,15 @@ export class WsHub {
   }
 
   broadcastBall(ball: BallRecord, extraMeta?: { summaryText?: string; target?: number | null; overCompleted?: boolean; overRuns?: number; inningsEnded?: boolean; matchEnded?: boolean }): void {
-    const room = this.rooms.get(ball.matchId);
-    if (!room || room.size === 0) return;
-
     const event = serializeBallEvent(ball, false);
-    const encoded = JSON.stringify(event);
-
-    for (const session of room) {
-      if (session.ws.readyState !== WebSocket.OPEN) continue;
-      if (session.buffering) {
-        session.buffer.push(event);
-      } else if (event.seq > session.lastSentSeq) {
-        session.ws.send(encoded);
-        session.lastSentSeq = event.seq;
-      }
+    this.deliverLocalBall(event);
+    if (this.pubSub) {
+      void this.pubSub.publish({
+        originId: this.instanceId,
+        matchId: ball.matchId,
+        kind: 'ball',
+        payload: event
+      });
     }
 
     if (extraMeta && (extraMeta.overCompleted || extraMeta.inningsEnded || extraMeta.matchEnded)) {
@@ -316,10 +376,8 @@ export class WsHub {
     matchId?: string;
     createdAt: string;
   }): void {
-    const encoded = JSON.stringify({
-      type: 'notification',
-      notification
-    });
+    const payload = { type: 'notification', notification };
+    const encoded = JSON.stringify(payload);
     for (const room of this.rooms.values()) {
       for (const session of room) {
         if (session.ws.readyState === WebSocket.OPEN) {
@@ -327,16 +385,43 @@ export class WsHub {
         }
       }
     }
+    if (this.pubSub) {
+      void this.pubSub.publish({
+        originId: this.instanceId,
+        matchId: null,
+        kind: 'json',
+        payload
+      });
+    }
+  }
+
+  broadcastInningsSummary(summary: {
+    matchId: string;
+    cycle: number;
+    innings: number;
+    teamName: string;
+    teamShort: string;
+    scoreText: string;
+    highlights: string[];
+    source: 'gemini' | 'groq' | 'template';
+    createdAt: string;
+  }): void {
+    this.broadcastJson(summary.matchId, {
+      type: 'innings_summary',
+      matchId: summary.matchId,
+      summary
+    });
   }
 
   private broadcastJson(matchId: string, payload: unknown): void {
-    const room = this.rooms.get(matchId);
-    if (!room || room.size === 0) return;
-    const encoded = JSON.stringify(payload);
-    for (const session of room) {
-      if (session.ws.readyState === WebSocket.OPEN) {
-        session.ws.send(encoded);
-      }
+    this.deliverLocalJson(matchId, payload);
+    if (this.pubSub) {
+      void this.pubSub.publish({
+        originId: this.instanceId,
+        matchId,
+        kind: 'json',
+        payload
+      });
     }
   }
 

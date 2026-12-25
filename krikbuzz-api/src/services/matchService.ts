@@ -1,5 +1,5 @@
 import { answerMatchQuestion, AskAnswer } from '../domain/askMatch';
-import { AiClient, todayUtcDate } from '../domain/commentary';
+import { AiClient, buildTemplateInningsSummary, InningsSummaryResult, todayUtcDate } from '../domain/commentary';
 import {
   buildInningsScorecard,
   computeAiSuggestedBucket,
@@ -46,11 +46,35 @@ export class MatchService {
     createdAt: string;
   }> = [];
 
+  private summariesProvider?: () => InningsSummaryResult[];
+
   constructor(
     private readonly store: AppStore,
     private readonly wsHub: WsHub,
     private readonly aiClient: AiClient
   ) {}
+
+  setSummariesProvider(fn: () => InningsSummaryResult[]) {
+    this.summariesProvider = fn;
+  }
+
+  async getInningsSummaries(matchId: string): Promise<InningsSummaryResult[]> {
+    const match = await this.store.getMatchById(matchId);
+    if (!match) throw new ServiceError('Match not found.', 404);
+    const cached = (this.summariesProvider?.() ?? []).filter((s) => s.matchId === matchId);
+    if (cached.length > 0) return cached;
+
+    // Derive deterministic 3-highlight summary from stored DB balls so UI never stays empty
+    const lastBall = await this.store.getLastBall(matchId);
+    if (!lastBall) return [];
+    const cycleBalls = await this.store.getCycleBalls(matchId, lastBall.cycle);
+    const inn1 = cycleBalls.filter((b) => b.innings === 1);
+    const inn2 = cycleBalls.filter((b) => b.innings === 2);
+    const out: InningsSummaryResult[] = [];
+    if (inn2.length > 0) out.push(buildTemplateInningsSummary(match, lastBall.cycle, 2, inn2));
+    if (inn1.length > 0) out.push(buildTemplateInningsSummary(match, lastBall.cycle, 1, inn1));
+    return out;
+  }
 
   async getGlobalLeaderboard() {
     return this.store.getGlobalLeaderboard(50);
@@ -366,7 +390,8 @@ export class MatchService {
       chat: recentChat.map(serializeChat),
       connectedClients: this.wsHub.getConnectedCount(matchId),
       simulatorRunning: sim?.running ?? false,
-      lastCycleSummary: state?.lastCycleSummary ?? ''
+      lastCycleSummary: state?.lastCycleSummary ?? '',
+      inningsSummaries: (this.summariesProvider?.() ?? []).filter((s) => s.matchId === matchId)
     };
   }
 

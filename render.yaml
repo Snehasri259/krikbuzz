@@ -19,11 +19,21 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.5-flash-lite
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_MODEL
         value: openai/gpt-oss-20b
+      - key: REDIS_URL
+        sync: false
+      - key: CRICAPI_KEY
+        sync: false
+      - key: CRICAPI_DAILY_LIMIT
+        value: "90"
+      - key: CRICAPI_LIST_CACHE_MS
+        value: "300000"
+      - key: CRICAPI_DETAIL_CACHE_MS
+        value: "60000"
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD

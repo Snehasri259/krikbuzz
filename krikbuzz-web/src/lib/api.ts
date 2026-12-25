@@ -8,6 +8,7 @@ import {
   ExternalMatchScorecard,
   ExternalMatchSummary,
   ExternalQuotaInfo,
+  InningsSummary,
   LeaderboardEntry,
   ManualScorePayload,
   MatchFormPayload,
@@ -124,6 +125,11 @@ export const api = {
   getLeaderboard: (matchId: string) =>
     apiFetch<{ leaderboard: LeaderboardEntry[] }>(
       `/api/matches/${encodeURIComponent(matchId)}/leaderboard`
+    ),
+
+  getInningsSummaries: (matchId: string) =>
+    apiFetch<{ summaries: InningsSummary[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/summaries`
     ),
 
   postChat: (matchId: string, text: string, token: string) =>

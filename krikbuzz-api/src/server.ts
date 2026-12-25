@@ -10,6 +10,7 @@ import { MatchService } from './services/matchService';
 import { MatchSimulator } from './services/simulator';
 import { CricketDataAdapter } from './services/cricketDataAdapter';
 import { WsHub } from './services/wsHub';
+import { RedisPubSubBus } from './services/wsPubSub';
 import { createApp } from './app';
 
 async function bootstrap() {
@@ -38,9 +39,11 @@ async function bootstrap() {
     groqModel: env.GROQ_MODEL
   });
 
-  const wsHub = new WsHub(store);
+  const pubSub = env.REDIS_URL ? new RedisPubSubBus(env.REDIS_URL) : undefined;
+  const wsHub = new WsHub(store, pubSub);
   const simulator = new MatchSimulator(store, wsHub, aiClient, 'demo', env.SIMULATOR_INTERVAL_MS);
   const matchService = new MatchService(store, wsHub, aiClient);
+  matchService.setSummariesProvider(() => simulator.getInningsSummaries());
   const externalFeed = new CricketDataAdapter({
     apiKey: env.CRICAPI_KEY,
     dailyLimit: env.CRICAPI_DAILY_LIMIT,
@@ -59,7 +62,7 @@ async function bootstrap() {
     console.log(
       `[krikbuzz-api] listening on :${env.PORT} | store=${
         store instanceof PrismaStore ? 'postgres' : 'memory'
-      } | simRunning=${simulator.isRunning()}`
+      } | wsCluster=${wsHub.getClusterMode()} | simRunning=${simulator.isRunning()}`
     );
   });
 
@@ -67,6 +70,7 @@ async function bootstrap() {
     console.log('[krikbuzz-api] shutting down...');
     await simulator.stop(false).catch(() => undefined);
     await wsHub.close();
+    if (pubSub) await pubSub.close();
     server.close();
     await store.close();
     process.exit(0);

@@ -291,6 +291,12 @@ export function createApp(deps: AppDependencies) {
     res.json(data);
   });
 
+  // G2: Innings summaries (3 grounded highlights)
+  app.get('/api/matches/:id/summaries', async (req, res) => {
+    const summaries = await matchService.getInningsSummaries(paramId(req));
+    res.json({ summaries });
+  });
+
   // Profile update & password change
   app.patch('/api/auth/me', requireAuth, async (req, res) => {
     const body = UpdateProfileSchema.parse(req.body);

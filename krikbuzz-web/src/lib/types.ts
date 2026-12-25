@@ -194,6 +194,19 @@ export interface MatchSnapshot {
   connectedClients: number;
   simulatorRunning: boolean;
   lastCycleSummary: string;
+  inningsSummaries?: InningsSummary[];
+}
+
+export interface InningsSummary {
+  matchId: string;
+  cycle: number;
+  innings: number;
+  teamName: string;
+  teamShort: string;
+  scoreText: string;
+  highlights: string[];
+  source: 'gemini' | 'groq' | 'template';
+  createdAt: string;
 }
 
 export interface SimulatorStatus {

@@ -15,7 +15,8 @@ Mobile-first live cricket match centre with AI commentary, next-over predictions
 | **Web** (`krikbuzz-web`) | Next.js (App Router), React, TypeScript, Tailwind CSS v4, native `WebSocket`, Service Worker PWA |
 | **API** (`krikbuzz-api`) | Node.js LTS, Express 5, TypeScript, `ws` (native WebSockets), Zod, JWT, `bcrypt`, Helmet, CORS, rate limiting |
 | **Database** | PostgreSQL with Prisma ORM & SQL migrations (`0001_init`) |
-| **AI** | Gemini behind `AiClient` adapter, Groq fallback, strict ball-data validation & template fallback |
+| **AI** | Gemini (`gemini-3.5-flash-lite` primary) behind `AiClient` adapter, Groq (`openai/gpt-oss-20b`) fallback, strict ball-data validation, grounded 3-highlight innings summaries & template fallback |
+| **Scale-out** | Optional **Redis pub/sub** (`REDIS_URL` via `ioredis`) for multi-instance WebSocket fan-out (G1) |
 | **Tests** | Vitest, Supertest, 50-client simultaneous WebSocket & reconnect replay load script |
 | **Hosting** | Vercel (web), Render (API), Neon (PostgreSQL) |
 
@@ -95,12 +96,26 @@ npm audit
 
 ---
 
-## Deployment (Vercel + Render + Neon)
+## Publishing to GitHub & Deploying (Vercel + Render + Neon)
 
-1. **Neon (Database):** Create a free PostgreSQL project on Neon and copy the pooled/direct `DATABASE_URL` (`?sslmode=require`). Monitor Neon free compute hours since the simulator writes one delivery every 2.8 seconds (pausing simulator from `/admin` when idle saves compute).
-2. **Render (API):** Connect the repo using [render.yaml](render.yaml). Set env vars: `DATABASE_URL`, `FRONTEND_ORIGIN` (your Vercel URL), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optional `GEMINI_API_KEY` / `GROQ_API_KEY`.
+> **Security Note:** Rotate any API keys previously pasted in chat (Gemini, Groq, CricketData.org) before publishing or configuring cloud env vars. Never commit `.env` or `.env.local`.
+
+### Publish to GitHub
+
+```bash
+git status
+# Create an empty repository on GitHub (e.g. krikbuzz-live), then:
+git remote add origin https://github.com/<your-username>/krikbuzz-live.git
+git branch -M main
+git push -u origin main
+```
+
+### Deploy Stack
+
+1. **Neon (Database):** Create a free PostgreSQL project on Neon and copy `DATABASE_URL` (`?sslmode=require`). Monitor Neon free compute hours since the simulator writes one delivery every 2.8 seconds (pausing simulator from `/admin/dashboard` when idle saves compute).
+2. **Render (API):** Connect the GitHub repo using [render.yaml](render.yaml). Set env vars: `DATABASE_URL`, `FRONTEND_ORIGIN` (your Vercel URL), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optional `GEMINI_API_KEY`, `GROQ_API_KEY`, `CRICAPI_KEY`, `REDIS_URL`.
    - **Render Free Tier Sleep:** Render free services spin down after ~15 min of inactivity. Configure an external uptime monitor (e.g. UptimeRobot or cron-job.org) to ping `GET /api/health` every 10 minutes during demos.
-3. **Vercel (Web):** Import the repo with Root Directory set to `krikbuzz-web`. Set `NEXT_PUBLIC_API_BASE_URL` to your Render API URL (no trailing slash). Deploy.
+3. **Vercel (Web):** Import the GitHub repo with Root Directory set to `krikbuzz-web`. Set `NEXT_PUBLIC_API_BASE_URL` to your Render API URL (no trailing slash). Deploy.
 
 ---
 

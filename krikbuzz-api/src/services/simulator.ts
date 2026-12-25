@@ -1,4 +1,4 @@
-import { AiClient, todayUtcDate } from '../domain/commentary';
+import { AiClient, InningsSummaryResult, todayUtcDate } from '../domain/commentary';
 import { planBallsBatch } from '../domain/cricket';
 import { BallRecord, PlannedBallItem, SimulatorStateRecord } from '../domain/types';
 import { AppStore } from '../lib/store';
@@ -20,6 +20,11 @@ export class MatchSimulator {
   private ticking = false;
   private refilling = false;
   private running = false;
+  private inningsSummaries: InningsSummaryResult[] = [];
+
+  getInningsSummaries(): InningsSummaryResult[] {
+    return [...this.inningsSummaries];
+  }
 
   constructor(
     private readonly store: AppStore,
@@ -151,6 +156,11 @@ export class MatchSimulator {
         this.wsHub.broadcastLeaderboard(this.matchId, leaderboard);
       }
 
+      // G2: Generate 3-highlight AI innings summary asynchronously (never blocks feed!)
+      if (nextPlanned.inningsEnded) {
+        void this.generateAndBroadcastSummary(nextPlanned.cycle, nextPlanned.innings);
+      }
+
       // Async refill ahead of time so AI calls never block delivery cadence
       if (queue.length < REFILL_THRESHOLD) {
         void this.maybeRefillQueue();
@@ -159,6 +169,30 @@ export class MatchSimulator {
       return result.ball;
     } finally {
       this.ticking = false;
+    }
+  }
+
+  private async generateAndBroadcastSummary(cycle: number, innings: number): Promise<void> {
+    try {
+      const [match, cycleBalls, sim] = await Promise.all([
+        this.store.getMatchById(this.matchId),
+        this.store.getCycleBalls(this.matchId, cycle),
+        this.store.getSimulatorState(this.matchId)
+      ]);
+      if (!match) return;
+      const innBalls = cycleBalls.filter((b) => b.innings === innings);
+      const quota = {
+        date: sim?.aiDailyDate || todayUtcDate(),
+        calls: sim?.aiDailyCalls ?? 0
+      };
+      const res = await this.aiClient.generateInningsSummary(match, cycle, innings, innBalls, quota);
+      this.inningsSummaries = [
+        res.summary,
+        ...this.inningsSummaries.filter((s) => !(s.cycle === cycle && s.innings === innings))
+      ].slice(0, 6);
+      this.wsHub.broadcastInningsSummary(res.summary);
+    } catch (err) {
+      console.error('[simulator] innings summary error:', err instanceof Error ? err.message : err);
     }
   }
 

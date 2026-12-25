@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  Bell,
+  BellOff,
   Bot,
   ClipboardList,
   MessageSquare,
@@ -18,6 +20,7 @@ import { loadOfflineSnapshot, saveOfflineSnapshot } from '@/lib/offlineCache';
 import {
   BallEvent,
   ChatMessage,
+  InningsSummary,
   LeaderboardEntry,
   MatchSnapshot,
   PredictionRecord
@@ -60,6 +63,8 @@ export function MatchCentre({
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [myPredictions, setMyPredictions] = useState<PredictionRecord[]>([]);
+  const [summaries, setSummaries] = useState<InningsSummary[]>([]);
+  const [alertPerm, setAlertPerm] = useState<'default' | 'granted' | 'denied' | 'unsupported'>('default');
   const [connStatus, setConnStatus] = useState<ConnStatus>('connecting');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -68,10 +73,45 @@ export function MatchCentre({
   const [announcement, setAnnouncement] = useState('');
 
   const lastSeqRef = useRef<number>(0);
+  const lastRefreshRef = useRef<number>(0);
   const wsRef = useRef<WebSocket | null>(null);
   const retryRef = useRef<number>(0);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      setAlertPerm(Notification.permission);
+    } else {
+      setAlertPerm('unsupported');
+    }
+  }, []);
+
+  const triggerWicketNotification = useCallback((title: string, body: string) => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+    try {
+      if (navigator.serviceWorker?.controller) {
+        navigator.serviceWorker.ready
+          .then((reg) => reg.showNotification(title, { body, icon: '/icon-192.png', tag: `kb-${matchId}` }))
+          .catch(() => new Notification(title, { body, icon: '/icon-192.png' }));
+      } else {
+        new Notification(title, { body, icon: '/icon-192.png' });
+      }
+    } catch {
+      // Ignore notification API errors
+    }
+  }, [matchId]);
+
+  const toggleWicketAlerts = useCallback(async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (Notification.permission === 'default') {
+      const res = await Notification.requestPermission();
+      setAlertPerm(res);
+    } else {
+      setAlertPerm(Notification.permission);
+    }
+  }, []);
 
   const loadSnapshot = useCallback(async () => {
     try {
@@ -82,6 +122,13 @@ export function MatchCentre({
       setChatMessages(snap.chat);
       setLeaderboard(snap.leaderboard);
       setMyPredictions(snap.myPredictions);
+      if (Array.isArray(snap.inningsSummaries) && snap.inningsSummaries.length > 0) {
+        setSummaries(snap.inningsSummaries);
+      } else {
+        api.getInningsSummaries(matchId).then((r) => {
+          if (mountedRef.current && r.summaries.length > 0) setSummaries(r.summaries);
+        }).catch(() => {});
+      }
       lastSeqRef.current = Math.max(lastSeqRef.current, snap.lastSeq);
       setOfflineSavedAt(null);
       setError(null);
@@ -120,14 +167,20 @@ export function MatchCentre({
     };
   }, [loadSnapshot]);
 
-  // Refresh snapshot quietly when an over completes or when user logs in
-  const refreshQuietly = useCallback(async () => {
+  // Throttled snapshot refresh (avoids per-ball HTTP storm at scale)
+  const refreshQuietly = useCallback(async (force = false) => {
+    const now = Date.now();
+    if (!force && now - lastRefreshRef.current < 2500) return;
+    lastRefreshRef.current = now;
     try {
       const snap = await api.getSnapshot(matchId, token);
       if (!mountedRef.current) return;
       setSnapshot(snap);
       setLeaderboard(snap.leaderboard);
       setMyPredictions(snap.myPredictions);
+      if (Array.isArray(snap.inningsSummaries) && snap.inningsSummaries.length > 0) {
+        setSummaries(snap.inningsSummaries);
+      }
       setOfflineSavedAt(null);
       saveOfflineSnapshot(matchId, snap);
     } catch {
@@ -181,19 +234,28 @@ export function MatchCentre({
             setScorePulseKey((k) => k + 1);
 
             if (ball.isWicket) {
-              setAnnouncement(
-                `Wicket! ${ball.dismissed ?? ball.batter} is ${ball.wicketType ?? 'out'}. Score ${ball.scoreRuns} for ${ball.scoreWickets}.`
-              );
+              const wTitle = `WICKET! ${ball.dismissed ?? ball.batter}`;
+              const wBody = `${ball.wicketType ?? 'out'} · ${ball.teamBatting} ${ball.scoreRuns}/${ball.scoreWickets} (${ball.overs} ov)`;
+              setAnnouncement(`${wTitle} is ${ball.wicketType ?? 'out'}. Score ${ball.scoreRuns} for ${ball.scoreWickets}.`);
+              if (!ball.replayed) {
+                triggerWicketNotification(wTitle, wBody);
+              }
             }
 
-            // Refresh structured scorecard & prediction window quietly after new balls
+            // Update scoreboard & thisOver strip directly from WS frame (no per-ball HTTP storm!)
             setSnapshot((prev) => {
               if (!prev) return prev;
+              const sameInnings = prev.score.innings === ball.innings;
+              const prevOverBalls = sameInnings && ball.ballInOver > 1 ? prev.thisOver : [];
+              const nextThisOver = prevOverBalls.some((x) => x.seq === ball.seq)
+                ? prevOverBalls
+                : [...prevOverBalls, ball].slice(-8);
               const updated: MatchSnapshot = {
                 ...prev,
                 lastSeq: Math.max(prev.lastSeq, ball.seq),
                 cycle: ball.cycle,
                 battingTeamShort: ball.teamBatting,
+                thisOver: nextThisOver,
                 score: {
                   ...prev.score,
                   runs: ball.scoreRuns,
@@ -207,8 +269,21 @@ export function MatchCentre({
               return updated;
             });
 
-            // Keep scorecard, batters, bowler & prediction window strictly synced to every ball
-            void refreshQuietly();
+            // Only refresh full scorecard/players over HTTP on wickets (throttled) or milestones below
+            if (ball.isWicket) {
+              void refreshQuietly(false);
+            }
+          } else if (data.type === 'innings_summary' && data.summary) {
+            const incoming = data.summary as InningsSummary;
+            setSummaries((prev) => [
+              incoming,
+              ...prev.filter((s) => !(s.cycle === incoming.cycle && s.innings === incoming.innings))
+            ].slice(0, 4));
+          } else if (data.type === 'notification' && data.notification) {
+            const n = data.notification as { title?: string; body?: string };
+            if (n.title && n.body) {
+              triggerWicketNotification(n.title, n.body);
+            }
           } else if (data.type === 'milestone') {
             if (Boolean(data.overCompleted) && typeof data.over === 'number') {
               setAnnouncement(
@@ -217,7 +292,7 @@ export function MatchCentre({
             } else if (Boolean(data.matchEnded) && typeof data.summaryText === 'string') {
               setAnnouncement(`Match finished: ${data.summaryText}`);
             }
-            void refreshQuietly();
+            void refreshQuietly(true);
           } else if (data.type === 'chat' && data.message) {
             const incoming = data.message as ChatMessage;
             setChatMessages((prev) => {
@@ -270,7 +345,7 @@ export function MatchCentre({
         wsRef.current.close();
       }
     };
-  }, [matchId, snapshot?.match.status, refreshQuietly]);
+  }, [matchId, snapshot?.match.status, refreshQuietly, triggerWicketNotification]);
 
   if (loading) {
     return (
@@ -428,6 +503,25 @@ export function MatchCentre({
               <span className="hidden sm:inline text-xs text-[#8995A8] truncate">
                 {match.venue}
               </span>
+              {alertPerm !== 'unsupported' && (
+                <button
+                  type="button"
+                  onClick={() => void toggleWicketAlerts()}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                    alertPerm === 'granted'
+                      ? 'border-[#2BC48A]/50 bg-[#087A50]/25 text-[#2BC48A]'
+                      : 'border-white/15 bg-white/5 text-[#A3BBB2] hover:text-[#F8FAF7]'
+                  }`}
+                  title={alertPerm === 'granted' ? 'Wicket push alerts active' : 'Enable browser wicket alerts'}
+                >
+                  {alertPerm === 'granted' ? (
+                    <Bell className="h-3 w-3" aria-hidden="true" />
+                  ) : (
+                    <BellOff className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  {alertPerm === 'granted' ? 'Alerts On' : 'Wicket Alerts'}
+                </button>
+              )}
             </div>
             <h1 className="mt-1 font-display text-base sm:text-xl font-bold text-[#F5F7FB] truncate">
               {match.teamAName} vs {match.teamBName}
@@ -544,6 +638,30 @@ export function MatchCentre({
       </div>
 
       {/* Responsive layout: Desktop shows two columns (left primary feed/scorecard, right interactive side panel) */}
+      {summaries.length > 0 && (
+        <section className="kb-card border-[#087A50]/45 bg-[#123D30]/80 p-4 space-y-2.5" aria-label="Innings summary highlights">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-[#F47A35]" aria-hidden="true" />
+              <h2 className="font-display text-sm font-bold text-[#F8FAF7]">
+                Innings Summary — {summaries[0].scoreText}
+              </h2>
+            </div>
+            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase text-[#2BC48A]">
+              {summaries[0].source === 'template' ? 'Verified' : `AI · ${summaries[0].source}`}
+            </span>
+          </div>
+          <ul className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs text-[#F8FAF7]/90">
+            {summaries[0].highlights.slice(0, 3).map((h, i) => (
+              <li key={i} className="rounded-xl bg-[#081A15]/60 border border-white/10 px-3 py-2 leading-relaxed">
+                <span className="mr-1.5 font-mono font-bold text-[#F47A35]">{i + 1}.</span>
+                {h}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div className="lg:col-span-7 space-y-4">
           {tab === 'scorecard' ? (
