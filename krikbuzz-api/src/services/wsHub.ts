@@ -292,6 +292,14 @@ export class WsHub {
     });
   }
 
+  broadcastExternalMatchUpdate(match: { id: string; name: string; status: string; statusText: string; score: unknown[] }): void {
+    this.broadcastJson(match.id, {
+      type: 'external_match_update',
+      matchId: match.id,
+      match
+    });
+  }
+
   private broadcastJson(matchId: string, payload: unknown): void {
     const room = this.rooms.get(matchId);
     if (!room || room.size === 0) return;

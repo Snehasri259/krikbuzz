@@ -7,6 +7,7 @@ import { AppStore } from './lib/store';
 import { AuthService } from './services/authService';
 import { MatchService } from './services/matchService';
 import { MatchSimulator } from './services/simulator';
+import { CricketDataAdapter } from './services/cricketDataAdapter';
 import { createAuthMiddleware } from './middleware/auth';
 import {
   ChatSlidingWindowLimiter,
@@ -22,6 +23,7 @@ export interface AppDependencies {
   authService: AuthService;
   matchService: MatchService;
   simulator: MatchSimulator;
+  externalFeed?: CricketDataAdapter;
 }
 
 const SignupSchema = z.object({
@@ -227,6 +229,45 @@ export function createApp(deps: AppDependencies) {
   app.get('/api/me/predictions', requireAuth, async (req, res) => {
     const data = await matchService.getMyPredictions(req.user!.sub);
     res.json(data);
+  });
+
+  // Optional external live feed (CricketData.org) with TTL caching & daily free-tier quota guard
+  app.get('/api/external/status', (_req, res) => {
+    if (!deps.externalFeed) {
+      res.json({
+        configured: false,
+        provider: 'cricketdata.org',
+        hitsToday: 0,
+        dailyLimit: 90,
+        remainingToday: 90
+      });
+      return;
+    }
+    res.json(deps.externalFeed.getQuotaInfo());
+  });
+
+  app.get('/api/external/matches', async (_req, res) => {
+    if (!deps.externalFeed) {
+      res.json({
+        configured: false,
+        cached: false,
+        fetchedAt: null,
+        matches: [],
+        message: 'External feed adapter not enabled.'
+      });
+      return;
+    }
+    const result = await deps.externalFeed.getCurrentMatches();
+    res.json(result);
+  });
+
+  app.get('/api/external/matches/:id', async (req, res) => {
+    if (!deps.externalFeed) {
+      res.status(404).json({ error: 'External feed adapter not enabled.' });
+      return;
+    }
+    const result = await deps.externalFeed.getMatchInfo(paramId(req));
+    res.json(result);
   });
 
   app.use((_req, res) => {

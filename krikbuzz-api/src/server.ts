@@ -8,6 +8,7 @@ import { AppStore } from './lib/store';
 import { AuthService } from './services/authService';
 import { MatchService } from './services/matchService';
 import { MatchSimulator } from './services/simulator';
+import { CricketDataAdapter } from './services/cricketDataAdapter';
 import { WsHub } from './services/wsHub';
 import { createApp } from './app';
 
@@ -40,8 +41,15 @@ async function bootstrap() {
   const wsHub = new WsHub(store);
   const simulator = new MatchSimulator(store, wsHub, aiClient, 'demo', env.SIMULATOR_INTERVAL_MS);
   const matchService = new MatchService(store, wsHub, aiClient);
+  const externalFeed = new CricketDataAdapter({
+    apiKey: env.CRICAPI_KEY,
+    dailyLimit: env.CRICAPI_DAILY_LIMIT,
+    listCacheMs: env.CRICAPI_LIST_CACHE_MS,
+    detailCacheMs: env.CRICAPI_DETAIL_CACHE_MS,
+    onLiveUpdate: (m) => wsHub.broadcastExternalMatchUpdate(m)
+  });
 
-  const { app } = createApp({ env, store, authService, matchService, simulator });
+  const { app } = createApp({ env, store, authService, matchService, simulator, externalFeed });
   const server = http.createServer(app);
   wsHub.attach(server);
 
