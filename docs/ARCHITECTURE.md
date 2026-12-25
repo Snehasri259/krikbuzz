@@ -1,15 +1,119 @@
 # Krikbuzz Live — Architecture & Engineering Design
 
-## 1. High-Level Flow
+## 1. High-Level Architecture Diagram
 
-```text
-Next.js PWA (Vercel)
-   ├── HTTPS REST  ──► Express API (Render) ──► Prisma ORM ──► PostgreSQL (Neon)
-   ├── Native WS   ──► wsHub (/ws)          ◄── MatchSimulator (single runner, 2.8s tick)
-   └── Service Worker + localStorage offline cache (scorecard works offline)
+```mermaid
+flowchart LR
+  subgraph Client["Next.js 15 PWA (Vercel)"]
+    UI["Landing / Auth / Fan App / Admin Centre"]
+    SW["Service Worker + Offline Scorecard Cache"]
+    WS_C["Native WebSocket Client (seq tracking)"]
+  end
+
+  subgraph API["Node.js + Express 5 + ws (Render)"]
+    REST["REST API (/api/*) + Zod + JWT RBAC"]
+    WSH["WsHub (/ws?matchId=...&since=...)"]
+    SIM["MatchSimulator (single runner, 2.8s tick)"]
+    AI["AiClient (Gemini 3.5 Flash Lite → Groq → Template)"]
+    EXT["CricketData.org Adapter (TTL Cache + Quota Cap)"]
+  end
+
+  subgraph Data["Persistence & Scaling"]
+    PG[("PostgreSQL 17 (Neon / Prisma)")]
+    RD[("Redis Pub/Sub (optional REDIS_URL)")]
+  end
+
+  UI -->|HTTPS REST| REST
+  UI <--> SW
+  WS_C <-->|Native WS| WSH
+  REST --> PG
+  SIM -->|Atomic tx: Ball + State + Settle| PG
+  SIM -->|After commit| WSH
+  SIM -.->|Async batch refill| AI
+  REST --> EXT
+  WSH <-->|G1 Multi-instance fan-out| RD
 ```
 
 Every delivery for match `"demo"` is produced by `MatchSimulator`, atomically persisted together with the updated `SimulatorState` and settled `Prediction` rows in a single PostgreSQL transaction (`commitBallAndState`), and **only after commit** broadcast to WebSocket clients.
+
+---
+
+## 1b. Data Model (Prisma / PostgreSQL)
+
+```mermaid
+erDiagram
+  User ||--o{ Prediction : places
+  User ||--o{ ChatMessage : posts
+  Match ||--o{ Ball : records
+  Match ||--o{ Prediction : scores
+  Match ||--o{ ChatMessage : hosts
+  Match ||--o| SimulatorState : tracks
+
+  User {
+    string id PK
+    string email UK
+    string name
+    string passwordHash
+    Role role "fan | admin"
+    datetime createdAt
+  }
+  Match {
+    string id PK
+    string title
+    MatchStatus status "live | upcoming | completed"
+    boolean simulated
+    int currentCycle
+    int currentInnings
+    int runs
+    int wickets
+    int legalBalls
+    int target
+  }
+  Ball {
+    string id PK
+    string matchId FK
+    int seq "UNIQUE(matchId, seq), monotonic"
+    int cycle
+    int innings
+    int over
+    int ballInOver
+    boolean legal
+    int runsBat
+    int extrasRuns
+    string extraType
+    boolean isWicket
+    string commentary
+    string commentarySource
+  }
+  Prediction {
+    string id PK
+    string userId FK
+    string matchId FK
+    int cycle
+    int innings
+    int over "UNIQUE(userId, matchId, cycle, innings, over)"
+    string bucket "0-5 | 6-10 | 11+"
+    int actualRuns
+    int points "10 | 3 | 0"
+    boolean settled
+  }
+  ChatMessage {
+    string id PK
+    string matchId FK
+    string userId FK
+    string text
+    string moderationSource
+    datetime createdAt
+  }
+  SimulatorState {
+    string matchId PK
+    boolean running
+    int lastSeq
+    int cycle
+    json stateJson
+    json plannedJson
+  }
+```
 
 ---
 
@@ -69,3 +173,16 @@ We enforce two independent safety layers:
 3. **One Simulator Leader:** Protect the simulator runner with a **distributed leader lock** (e.g., Redis lease or PostgreSQL advisory lock `pg_try_advisory_lock`) so only **one** instance ever advances `seq` even when API replicas scale horizontally.
 4. **Read Caching for Replay & Snapshots:** Cache the latest snapshot and recent replay window (`seq > since` ring buffer) in Redis/CDN so reconnect storms after a network blip don't hit Neon/PostgreSQL directly.
 5. **PgBouncer / Read Replicas:** Use connection pooling for API writes and read replicas for leaderboard/profile history queries.
+
+---
+
+## 5. Key Engineering Trade-offs
+
+| Decision | Chosen Approach | Trade-off |
+| --- | --- | --- |
+| **WebSocket library** | Native `ws` instead of Socket.IO | Smaller wire overhead, exact replay-before-live control, matches contract; requires manual backoff & room management (handled in `wsHub.ts`). |
+| **Ask the Match** | Deterministic TS computation (no LLM SQL / arithmetic) | Guarantees **zero hallucinated numbers** and fast sub-10ms responses; narrower phrasing than open-ended LLM chat (explicitly refuses unsupported topics). |
+| **AI Commentary** | Pre-planned 36-ball batch + async enrichment + strict validator | Keeps 2.8s live feed non-blocking and saves free-tier quota; planned queue stays strictly server-side (`plannedJson` never exposed). |
+| **Redis Pub/Sub (G1)** | Optional via `REDIS_URL` (`WsPubSubBus` interface) | Zero mandatory infra for local/free-tier demo while still enabling horizontal 2+ instance fan-out with origin deduplication when `REDIS_URL` is configured. |
+| **Client sync** | Scoreboard & `thisOver` updated directly from WS frames; snapshot refresh throttled to wickets/milestones | Eliminates per-ball HTTP thundering herd at scale while keeping full scorecards accurate on wickets and over breaks. |
+| **External cricket API** | Server-side TTL-cached CricketData.org proxy (`CRICAPI_DAILY_LIMIT=90`) | Protects the 100 hits/day free quota and strips `apikey` from responses; live updates are cached (not ball-by-ball) compared to the simulated `demo` feed. |

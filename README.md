@@ -131,6 +131,47 @@ git push -u origin main
 
 ---
 
+## Test Logins (Local Preview)
+
+> Set your own strong password in production (`ADMIN_EMAIL` / `ADMIN_PASSWORD` env vars). Never use demo passwords on public deployments.
+
+- **Fan account:** Sign up directly at `/signup/fan` (creates `role: "fan"` strictly on the server).
+- **Admin account (seeded automatically from env vars):** Configured via `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `krikbuzz-api/.env` (see [krikbuzz-api/.env.example](krikbuzz-api/.env.example)). Local dev default example: `admin@krikbuzz.local` / value of `ADMIN_PASSWORD`.
+
+---
+
+## Feature Status
+
+| Area | Requirement | Status |
+| --- | --- | --- |
+| **M1** | Auth & server-enforced roles (`fan` / `admin`) | ✅ Complete |
+| **M2** | Sequenced live feed, atomic Postgres persistence, legal-ball overs & run rate | ✅ Complete |
+| **M3** | Native `ws` fan-out (`<1s` for 50 clients) + gapless replay (`?since=<seq>`) | ✅ Complete (`p50: 44ms`, `max: 83ms`) |
+| **M4** | Next-over predictions (`0-5`, `6-10`, `11+`), lock, no duplicates, scoring (`10`/`3`/`0`), leaderboard | ✅ Complete |
+| **M5** | Realtime fan chat, `5 msg / 10s` rate limit (`429`), AI + rule moderation (`422`) | ✅ Complete |
+| **M6** | Batched non-blocking AI commentary with validator + deterministic *Ask the Match* (refuses unknowns) | ✅ Complete |
+| **M7** | Responsive mobile-first UI (Emerald / Soft White / Tangerine / Deep Green), loading/empty/error states, a11y | ✅ Complete |
+| **G1** | Multi-instance WebSocket scaling via Redis pub/sub (`REDIS_URL` optional) | ✅ Complete (unit-tested across 2 hubs) |
+| **G2** | AI innings summary with 3 grounded highlights at innings end | ✅ Complete (verified live with Gemini) |
+| **Bonus** | Offline scorecard PWA (`manifest.webmanifest`, `sw.js` `krikbuzz-live-v2`, `offlineCache.ts`) | ✅ Complete |
+| **Bonus** | Wicket browser notifications (permission toggle + auto-trigger on live WS wickets & admin broadcasts) | ✅ Complete |
+| **Bonus** | Voice *Ask the Match* (Web Speech API mic input + optional Read Aloud) | ✅ Complete |
+| **Extra** | Redesigned public landing page, `/auth` selector, full `/admin/dashboard` control centre & quota-safe CricketData.org proxy | ✅ Complete |
+
+---
+
+## AI Usage Log
+
+| Feature | Provider / Model | Grounding & Fallback |
+| --- | --- | --- |
+| Ball-by-ball commentary (batch of 36) | **Gemini** `gemini-3.5-flash-lite` (primary) → **Groq** `openai/gpt-oss-20b` (fallback) | `validateCommentaryLine()` verifies wickets, boundaries (`4`/`6`), extras (`wide`/`no-ball`), and batter/bowler name; falls back to `templateCommentary()`. |
+| Innings summary (3 highlights) | **Gemini** `gemini-3.5-flash-lite` → **Groq** `openai/gpt-oss-20b` | Prompt receives exact innings JSON only; validates length/count/totals; falls back to `buildTemplateInningsSummary()`. |
+| Chat moderation | Regex rules first → **Gemini** / **Groq** pass | Blocks abuse/hate/spam with HTTP `422`; fails safe to deterministic rules when AI is unavailable. |
+| *Ask the Match* Q&A | **Deterministic TypeScript** (zero LLM arithmetic) | Computes every stat directly from stored `Ball` rows; explicitly refuses out-of-scope questions. |
+| AI prediction hint | Deterministic recent-over pace engine | Suggests `0-5`, `6-10`, or `11+` from completed overs with rationale. |
+
+---
+
 ## Further Documentation
 
 - [docs/API.md](docs/API.md) — Complete REST & WebSocket contract
