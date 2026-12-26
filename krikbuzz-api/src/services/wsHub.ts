@@ -247,18 +247,24 @@ export class WsHub {
     try {
       // Replay protocol:
       // 1) Client is ALREADY in buffering mode so any concurrent broadcastBall goes into session.buffer.
-      // 2) Fetch all stored balls with seq > sinceSeq in ascending order.
-      //    If client connects fresh with no ?since param, still replay from sinceSeq=0?
-      //    Yes, spec says: WS /ws?matchId=<id>&since=<seq> sends stored balls with seq > since.
-      //    To avoid huge burst for initial fresh clients that pass no since, cap per batch at 500.
-      const missedBalls = await this.store.getBallsSince(matchId, sinceSeq, 1000);
-
-      for (const ball of missedBalls) {
-        if (ws.readyState !== WebSocket.OPEN) return;
-        if (ball.seq > session.lastSentSeq) {
-          this.sendJson(ws, serializeBallEvent(ball, true));
-          session.lastSentSeq = ball.seq;
+      // 2) Paginate all stored balls with seq > sinceSeq in ascending order so long
+      //    reconnect gaps (or since=0 past 1,000 balls) never drop the middle range.
+      const PAGE_SIZE = 500;
+      let cursor = sinceSeq;
+      let replayedCount = 0;
+      while (ws.readyState === WebSocket.OPEN) {
+        const page = await this.store.getBallsSince(matchId, cursor, PAGE_SIZE);
+        if (page.length === 0) break;
+        for (const ball of page) {
+          if (ws.readyState !== WebSocket.OPEN) return;
+          if (ball.seq > session.lastSentSeq) {
+            this.sendJson(ws, serializeBallEvent(ball, true));
+            session.lastSentSeq = ball.seq;
+            replayedCount += 1;
+          }
+          cursor = ball.seq;
         }
+        if (page.length < PAGE_SIZE) break;
       }
 
       // 3) Flush buffered live events skipping duplicates (seq <= lastSentSeq)
@@ -277,7 +283,7 @@ export class WsHub {
         type: 'ready',
         matchId,
         lastSentSeq: session.lastSentSeq,
-        replayedCount: missedBalls.length
+        replayedCount
       });
     } catch {
       session.buffering = false;

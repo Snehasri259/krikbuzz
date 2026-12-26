@@ -102,3 +102,91 @@ describe('G2: Grounded 3-highlight innings summary', () => {
     expect(summary.highlights[0]).toContain(String(balls[balls.length - 1].scoreRuns));
   });
 });
+
+describe('M3: Paginated WebSocket replay past 1,000 balls', () => {
+  it('replays all 1,250 stored deliveries across 500-ball pages with zero gaps and exact replayedCount', async () => {
+    const totalBalls = 1250;
+    const now = new Date();
+    const allBalls = Array.from({ length: totalBalls }, (_, i) => {
+      const seq = i + 1;
+      const legalBalls = seq;
+      return {
+        id: `ball-${seq}`,
+        matchId: 'demo',
+        seq,
+        cycle: 1,
+        innings: 1,
+        over: Math.floor(i / 6) + 1,
+        ballInOver: (i % 6) + 1,
+        legal: true,
+        teamBatting: 'DEC',
+        batter: 'Aarav Kulkarni',
+        nonStriker: 'Rohan Deshmukh',
+        bowler: 'Samarth Das',
+        runsBat: 1,
+        extrasRuns: 0,
+        extraType: null,
+        totalRuns: 1,
+        isWicket: false,
+        wicketType: null,
+        dismissed: null,
+        scoreRuns: seq,
+        scoreWickets: 0,
+        scoreLegalBalls: legalBalls,
+        commentary: `Ball ${seq}`,
+        commentarySource: 'template' as const,
+        createdAt: now
+      };
+    });
+
+    const pageCalls: Array<{ since: number; limit?: number }> = [];
+    const pagedStore = {
+      async getBallsSince(_matchId: string, sinceSeq: number, limit = 500) {
+        pageCalls.push({ since: sinceSeq, limit });
+        return allBalls.filter((b) => b.seq > sinceSeq).slice(0, limit);
+      }
+    } as unknown as InMemoryStore;
+
+    const hub = new WsHub(pagedStore);
+    const srv = http.createServer();
+    hub.attach(srv);
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', () => r()));
+    const port = (srv.address() as { port: number }).port;
+
+    const received: number[] = [];
+    const ready = await new Promise<{ lastSentSeq: number; replayedCount: number }>((resolve, reject) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?matchId=demo&since=0`);
+      ws.on('message', (raw) => {
+        const msg = JSON.parse(raw.toString()) as {
+          type: string;
+          seq?: number;
+          lastSentSeq?: number;
+          replayedCount?: number;
+        };
+        if (msg.type === 'ball' && typeof msg.seq === 'number') received.push(msg.seq);
+        if (msg.type === 'ready') {
+          ws.close();
+          resolve({ lastSentSeq: msg.lastSentSeq ?? -1, replayedCount: msg.replayedCount ?? -1 });
+        }
+      });
+      ws.on('error', reject);
+    });
+
+    expect(pageCalls).toEqual([
+      { since: 0, limit: 500 },
+      { since: 500, limit: 500 },
+      { since: 1000, limit: 500 }
+    ]);
+    expect(received).toHaveLength(totalBalls);
+    expect(received[0]).toBe(1);
+    expect(received[received.length - 1]).toBe(totalBalls);
+    for (let i = 1; i < received.length; i++) {
+      expect(received[i]).toBe(received[i - 1] + 1);
+    }
+    expect(ready.lastSentSeq).toBe(totalBalls);
+    expect(ready.replayedCount).toBe(totalBalls);
+
+    await hub.close();
+    await new Promise<void>((r) => srv.close(() => r()));
+  });
+});
