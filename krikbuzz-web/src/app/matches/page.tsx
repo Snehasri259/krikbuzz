@@ -435,9 +435,14 @@ export default function MatchesPage() {
               </div>
             ) : (
               <>
+                {extMessage && (
+                  <div className="rounded-xl border border-[#F47A35]/35 bg-[#F47A35]/10 px-4 py-2.5 text-xs font-medium text-[#F47A35]">
+                    {extMessage}
+                  </div>
+                )}
                 {extFetchedAt && (
                   <p className="text-xs text-[#A3BBB2]">
-                    Last fetched: {new Date(extFetchedAt).toLocaleTimeString()}
+                    Last fetched: {new Date(extFetchedAt).toLocaleTimeString()} · {extMatches.length} fixtures loaded
                   </p>
                 )}
 
@@ -555,6 +560,35 @@ export default function MatchesPage() {
                     <p className="text-xs text-[#A3BBB2]">
                       Extras: <strong className="text-[#F8FAF7]">{inn.extras.total}</strong> (w {inn.extras.wides}, nb {inn.extras.noBalls}, b {inn.extras.byes}, lb {inn.extras.legByes})
                     </p>
+
+                    {inn.bowling.length > 0 && (
+                      <div className="overflow-x-auto border-t border-white/10 pt-2">
+                        <table className="w-full min-w-[320px] text-left text-xs">
+                          <thead className="border-b border-white/10 text-[#A3BBB2] uppercase">
+                            <tr>
+                              <th className="py-2 pr-2">Bowler</th>
+                              <th className="py-2 px-1.5 text-right">O</th>
+                              <th className="py-2 px-1.5 text-right">M</th>
+                              <th className="py-2 px-1.5 text-right">R</th>
+                              <th className="py-2 px-1.5 text-right">W</th>
+                              <th className="py-2 pl-1.5 text-right">Econ</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/5">
+                            {inn.bowling.map((bw, bwi) => (
+                              <tr key={bwi}>
+                                <td className="py-2 pr-2 font-medium text-[#F8FAF7]">{bw.bowler}</td>
+                                <td className="py-2 px-1.5 text-right tabular-score text-[#A3BBB2]">{bw.overs}</td>
+                                <td className="py-2 px-1.5 text-right tabular-score text-[#A3BBB2]">{bw.maidens}</td>
+                                <td className="py-2 px-1.5 text-right tabular-score text-[#F8FAF7]">{bw.runs}</td>
+                                <td className="py-2 px-1.5 text-right tabular-score font-bold text-[#F47A35]">{bw.wickets}</td>
+                                <td className="py-2 pl-1.5 text-right tabular-score text-[#A3BBB2]">{bw.economy.toFixed(2)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                   </div>
                 ))}
               </section>

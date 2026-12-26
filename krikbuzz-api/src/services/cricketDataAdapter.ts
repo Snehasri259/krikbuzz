@@ -147,7 +147,8 @@ export class CricketDataAdapter {
 
   private quotaDate = todayUtc();
   private hitsToday = 0;
-  private listCache: CacheEntry<ExternalMatchSummary[]> | null = null;
+  private upstreamHitsLimit: number | null = null;
+  private listCache: CacheEntry<{ matches: ExternalMatchSummary[]; message?: string }> | null = null;
   private detailCache = new Map<string, CacheEntry<ExternalMatchSummary>>();
   private scorecardCache = new Map<string, CacheEntry<ExternalMatchScorecard>>();
   private genericCache = new Map<string, CacheEntry<unknown>>();
@@ -186,6 +187,16 @@ export class CricketDataAdapter {
       listCacheMs: this.listCacheMs,
       detailCacheMs: this.detailCacheMs
     };
+  }
+
+  private syncUpstreamInfo(info?: { hitsToday?: number; hitsLimit?: number }): void {
+    if (!info) return;
+    if (typeof info.hitsToday === 'number' && Number.isFinite(info.hitsToday) && info.hitsToday >= 0) {
+      this.hitsToday = Math.max(this.hitsToday, Math.floor(info.hitsToday));
+    }
+    if (typeof info.hitsLimit === 'number' && Number.isFinite(info.hitsLimit) && info.hitsLimit > 0) {
+      this.upstreamHitsLimit = Math.floor(info.hitsLimit);
+    }
   }
 
   private signatureFor(m: ExternalMatchSummary): string {
@@ -231,7 +242,8 @@ export class CricketDataAdapter {
         cached: true,
         fetchedAt: new Date(this.listCache.fetchedAt).toISOString(),
         quota: this.getQuotaInfo(),
-        matches: this.listCache.data
+        matches: this.listCache.data.matches,
+        ...(this.listCache.data.message ? { message: this.listCache.data.message } : {})
       };
     }
 
@@ -242,30 +254,59 @@ export class CricketDataAdapter {
         cached: true,
         fetchedAt: this.listCache ? new Date(this.listCache.fetchedAt).toISOString() : null,
         quota: this.getQuotaInfo(),
-        matches: this.listCache?.data ?? [],
+        matches: this.listCache?.data.matches ?? [],
         message: 'Daily CricketData.org safety quota reached; serving last cached data until UTC reset.'
       };
     }
 
-    const url = `https://api.cricapi.com/v1/currentMatches?apikey=${encodeURIComponent(this.apiKey)}&offset=0`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
     try {
-      this.hitsToday += 1;
-      const res = await this.fetchImpl(url, { signal: controller.signal });
-      if (!res.ok) {
-        throw new Error(`CricketData.org HTTP ${res.status}`);
-      }
-      const json = (await res.json()) as {
-        status?: string;
-        data?: CricApiRawMatch[];
-        reason?: string;
+      const fetchPage = async (offset: number) => {
+        const url = `https://api.cricapi.com/v1/currentMatches?apikey=${encodeURIComponent(this.apiKey)}&offset=${offset}`;
+        this.hitsToday += 1;
+        const res = await this.fetchImpl(url, { signal: controller.signal });
+        if (!res.ok) throw new Error(`CricketData.org HTTP ${res.status}`);
+        const json = (await res.json()) as {
+          status?: string;
+          data?: CricApiRawMatch[];
+          reason?: string;
+          info?: { hitsToday?: number; hitsLimit?: number; totalRows?: number };
+        };
+        if (json.status !== 'success' || !Array.isArray(json.data)) {
+          throw new Error(json.reason || 'Unexpected response from CricketData.org.');
+        }
+        this.syncUpstreamInfo(json.info);
+        return json;
       };
-      if (json.status !== 'success' || !Array.isArray(json.data)) {
-        throw new Error(json.reason || 'Unexpected response from CricketData.org.');
+
+      const page1 = await fetchPage(0);
+      const seenIds = new Set<string>();
+      const rawItems: CricApiRawMatch[] = [];
+      for (const item of page1.data ?? []) {
+        if (item?.id && !seenIds.has(item.id)) {
+          seenIds.add(item.id);
+          rawItems.push(item);
+        }
       }
 
-      const normalized = json.data
+      // Fetch page 2 (offset=25) when totalRows > 25 so upcoming/live fixtures aren't missed
+      const totalRows = page1.info?.totalRows ?? rawItems.length;
+      if (totalRows > rawItems.length && this.hitsToday < this.dailyLimit - 1) {
+        try {
+          const page2 = await fetchPage(rawItems.length);
+          for (const item of page2.data ?? []) {
+            if (item?.id && !seenIds.has(item.id)) {
+              seenIds.add(item.id);
+              rawItems.push(item);
+            }
+          }
+        } catch {
+          // Keep page 1 cleanly if page 2 fails
+        }
+      }
+
+      const normalized = rawItems
         .map(normalizeCricApiMatch)
         .filter((m): m is ExternalMatchSummary => m !== null);
 
@@ -276,13 +317,22 @@ export class CricketDataAdapter {
         this.emitIfChanged(m);
       }
 
-      this.listCache = { data: normalized, fetchedAt: now };
+      const liveCount = normalized.filter((m) => m.status === 'live').length;
+      const upcomingCount = normalized.filter((m) => m.status === 'upcoming').length;
+      const completedCount = normalized.filter((m) => m.status === 'completed').length;
+      const message =
+        liveCount === 0 && normalized.length > 0
+          ? `0 matches are live on CricketData.org right now — showing ${upcomingCount} upcoming and ${completedCount} completed fixtures.`
+          : undefined;
+
+      this.listCache = { data: { matches: normalized, message }, fetchedAt: now };
       return {
         configured: true,
         cached: false,
         fetchedAt: new Date(now).toISOString(),
         quota: this.getQuotaInfo(),
-        matches: normalized
+        matches: normalized,
+        ...(message ? { message } : {})
       };
     } finally {
       clearTimeout(timer);
@@ -345,10 +395,12 @@ export class CricketDataAdapter {
         status?: string;
         data?: CricApiRawMatch;
         reason?: string;
+        info?: { hitsToday?: number; hitsLimit?: number };
       };
       if (json.status !== 'success' || !json.data) {
         throw new Error(json.reason || 'Match not found on CricketData.org.');
       }
+      this.syncUpstreamInfo(json.info);
 
       const normalized = normalizeCricApiMatch(json.data);
       if (normalized) {
@@ -423,6 +475,7 @@ export class CricketDataAdapter {
       const json = (await res.json()) as {
         status?: string;
         reason?: string;
+        info?: { hitsToday?: number; hitsLimit?: number };
         data?: CricApiRawMatch & {
           scorecard?: Array<{
             inning?: string;
@@ -450,6 +503,7 @@ export class CricketDataAdapter {
       if (json.status !== 'success' || !json.data) {
         throw new Error(json.reason || 'Scorecard unavailable on CricketData.org.');
       }
+      this.syncUpstreamInfo(json.info);
 
       const base = normalizeCricApiMatch(json.data);
       if (!base) {
@@ -584,10 +638,11 @@ export class CricketDataAdapter {
       this.hitsToday += 1;
       const res = await this.fetchImpl(url, { signal: controller.signal });
       if (!res.ok) throw new Error(`CricketData.org HTTP ${res.status}`);
-      const json = (await res.json()) as { status?: string; data?: unknown; reason?: string };
+      const json = (await res.json()) as { status?: string; data?: unknown; reason?: string; info?: { hitsToday?: number; hitsLimit?: number } };
       if (json.status !== 'success') {
         throw new Error(json.reason || 'Unexpected CricketData.org response.');
       }
+      this.syncUpstreamInfo(json.info);
       this.genericCache.set(cacheKey, { data: json.data ?? [], fetchedAt: now });
       return {
         configured: true,
