@@ -11,12 +11,18 @@ export default async function MatchPage({
 }) {
   const { id } = await params;
   const { tab } = await searchParams;
-  return (
-    <AuthGate>
-      <div className="kb-app-bg min-h-screen flex flex-col pb-28 lg:pb-10">
-        <TopHeader />
-        <MatchCentre matchId={id} initialTab={tab ?? 'feed'} />
-      </div>
-    </AuthGate>
+  const content = (
+    <div className="kb-app-bg min-h-screen flex flex-col pb-32 lg:pb-10">
+      <TopHeader />
+      <MatchCentre matchId={id} initialTab={tab ?? 'feed'} />
+    </div>
   );
+
+  // Allow unauthenticated read-only viewing of the live demo match;
+  // predictions and chat remain gated behind Fan login inside their panels.
+  if (id === 'demo') {
+    return content;
+  }
+
+  return <AuthGate>{content}</AuthGate>;
 }

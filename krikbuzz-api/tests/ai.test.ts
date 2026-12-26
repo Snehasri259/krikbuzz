@@ -124,6 +124,14 @@ describe('Ask the Match (grounded, anti-hallucination)', () => {
 
     const unknown = answerMatchQuestion('Explain quantum entanglement', match, balls);
     expect(unknown.refused).toBe(true);
+
+    const pm = answerMatchQuestion('Who is the prime minister of India?', match, balls);
+    expect(pm.refused).toBe(true);
+    expect(pm.answer.toLowerCase()).toContain('cannot');
+
+    const batting = answerMatchQuestion('Who is batting right now?', match, balls);
+    expect(batting.refused).toBe(false);
+    expect(batting.answer).toContain('22/1');
   });
 });
 

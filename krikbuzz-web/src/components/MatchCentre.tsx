@@ -242,10 +242,16 @@ export function MatchCentre({
             setSnapshot((prev) => {
               if (!prev) return prev;
               const sameInnings = prev.score.innings === ball.innings;
-              const prevOverBalls = sameInnings && ball.ballInOver > 1 ? prev.thisOver : [];
+              const sameOver =
+                sameInnings && prev.thisOver.length > 0 && prev.thisOver[0]?.over === ball.over;
+              const prevOverBalls = sameOver ? prev.thisOver : [];
               const nextThisOver = prevOverBalls.some((x) => x.seq === ball.seq)
                 ? prevOverBalls
                 : [...prevOverBalls, ball].slice(-8);
+              const nextTarget = sameInnings && ball.innings === 2 ? prev.score.target : null;
+              const nextBallsRemaining = Math.max(0, 120 - ball.scoreLegalBalls);
+              const nextRunsNeeded =
+                nextTarget !== null ? Math.max(0, nextTarget - ball.scoreRuns) : null;
               const updated: MatchSnapshot = {
                 ...prev,
                 lastSeq: Math.max(prev.lastSeq, ball.seq),
@@ -259,7 +265,10 @@ export function MatchCentre({
                   legalBalls: ball.scoreLegalBalls,
                   overs: ball.overs,
                   runRate: ball.runRate,
-                  innings: ball.innings
+                  innings: ball.innings,
+                  target: nextTarget,
+                  runsNeeded: nextRunsNeeded,
+                  ballsRemaining: nextBallsRemaining
                 }
               };
               return updated;

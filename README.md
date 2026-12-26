@@ -98,8 +98,6 @@ npm audit
 
 ## Publishing to GitHub & Deploying (Vercel + Render + Neon)
 
-> **Security Note:** Rotate any API keys previously pasted in chat (Gemini, Groq, CricketData.org) before publishing or configuring cloud env vars. Never commit `.env` or `.env.local`.
-
 ### Publish to GitHub
 
 ```bash

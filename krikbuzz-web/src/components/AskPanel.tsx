@@ -185,7 +185,7 @@ export function AskPanel({ matchId }: { matchId: string }) {
         </div>
       </div>
 
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap sm:overflow-visible">
+      <div className="flex gap-1.5 overflow-x-auto no-scrollbar px-1 -mx-1 scroll-pl-1 pb-1 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible">
         {SUGGESTED_QUESTIONS.map((q) => (
           <button
             key={q}

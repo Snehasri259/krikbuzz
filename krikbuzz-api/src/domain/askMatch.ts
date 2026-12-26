@@ -245,8 +245,12 @@ export function answerMatchQuestion(
     };
   }
 
-  // 9) Score / overs / status / general match summary
-  if (/\b(score|overs|summary|status|what is happening|update|now|current|batting|bowler|striker|who is)\b/.test(q)) {
+  // 9) Score / overs / status / general match summary (strictly cricket-specific — no bare "who is")
+  if (
+    /\b(score|overs|summary|status|what is happening|update|now|current|batting|bowler|striker|who is batting|who is bowling|who is on strike|who is the striker|who is the bowler|who's batting|who's bowling|who's on strike)\b/.test(
+      q
+    )
+  ) {
     const targetBit =
       currentInnings === 2 && target !== null
         ? ` Target is ${target} (need ${Math.max(0, target - lastBall.scoreRuns)} from ${Math.max(

@@ -225,15 +225,14 @@ describe('Krikbuzz Live API & WebSocket contract tests (M1–M6)', () => {
     const unauth = await request(baseUrl).post('/api/matches/demo/chat').send({ text: 'Hello' });
     expect(unauth.status).toBe(401);
 
-    // Abusive message blocked with 422
+    // Abusive message blocked with 422 — must NOT consume a rate-limit slot
     const abuse = await request(baseUrl)
       .post('/api/matches/demo/chat')
       .set('Authorization', `Bearer ${fanToken}`)
       .send({ text: 'You asshole bowler' });
     expect(abuse.status).toBe(422);
 
-    // Reset limiter to test exact 5 allowed / 6th => 429
-    chatLimiterReset();
+    // Immediately send 5 valid messages without resetting limiter — all 5 must succeed (201), 6th => 429
     for (let i = 1; i <= 5; i++) {
       const ok = await request(baseUrl)
         .post('/api/matches/demo/chat')

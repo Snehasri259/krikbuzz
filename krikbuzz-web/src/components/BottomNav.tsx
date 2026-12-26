@@ -49,10 +49,15 @@ export function BottomNav() {
   ];
 
   return (
-    <nav
-      aria-label="Mobile fan navigation"
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-[#081A15]/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)]"
-    >
+    <>
+      <div
+        aria-hidden="true"
+        className="lg:hidden pointer-events-none fixed bottom-0 left-0 right-0 z-40 h-24 bg-gradient-to-t from-[#081A15] via-[#081A15]/85 to-transparent"
+      />
+      <nav
+        aria-label="Mobile fan navigation"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-[#081A15]/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)]"
+      >
       <div className="grid grid-cols-5 items-end pb-1">
         {leftItems.map((item) => {
           const Icon = item.icon;
@@ -101,5 +106,6 @@ export function BottomNav() {
         })}
       </div>
     </nav>
+    </>
   );
 }
