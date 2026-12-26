@@ -13,6 +13,7 @@ import {
   Shield,
   User
 } from 'lucide-react';
+import { AuthGate } from '@/components/AuthGate';
 import { TopHeader } from '@/components/TopHeader';
 import { useAuth } from '@/lib/auth';
 
@@ -31,6 +32,7 @@ export default function MorePage() {
   ];
 
   return (
+    <AuthGate>
     <div className="kb-app-bg min-h-screen flex flex-col pb-24 md:pb-10">
       <TopHeader />
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-6 space-y-5">
@@ -91,5 +93,6 @@ export default function MorePage() {
         )}
       </main>
     </div>
+    </AuthGate>
   );
 }

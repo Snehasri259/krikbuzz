@@ -19,6 +19,7 @@ import { PublicNav } from '@/components/PublicNav';
 import { PublicFooter } from '@/components/PublicFooter';
 import { TeamBadge } from '@/components/TeamBadge';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { LeaderboardEntry, MatchSummary } from '@/lib/types';
 
 const FEATURES = [
@@ -65,14 +66,16 @@ const FEATURES = [
 ];
 
 export default function LandingPage() {
+  const { user } = useAuth();
   const [matches, setMatches] = useState<MatchSummary[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Interactive Ask the Match mini-preview wired to real backend
   const [question, setQuestion] = useState('');
   const [askAnswer, setAskAnswer] = useState<string | null>(null);
   const [askBusy, setAskBusy] = useState(false);
+
+  const appTarget = (authedHref: string) => (user ? authedHref : '/auth');
 
   useEffect(() => {
     let active = true;
@@ -108,7 +111,7 @@ export default function LandingPage() {
       const res = await api.askMatch('demo', q);
       setAskAnswer(res.answer);
     } catch {
-      setAskAnswer('Ask the Match is currently unavailable — open the live match centre to retry.');
+      setAskAnswer('Ask the Match is currently unavailable — sign in to open the live match centre.');
     } finally {
       setAskBusy(false);
     }
@@ -117,35 +120,33 @@ export default function LandingPage() {
   const liveMatch = matches.find((m) => m.id === 'demo') ?? matches.find((m) => m.status === 'live');
   const upcomingMatch = matches.find((m) => m.status === 'upcoming');
   const completedMatch = matches.find((m) => m.status === 'completed');
-
   const featuredCards = [liveMatch, upcomingMatch, completedMatch].filter(Boolean) as MatchSummary[];
 
   return (
-    <div className="kb-light-bg min-h-screen flex flex-col">
+    <div id="top" className="kb-light-bg min-h-screen flex flex-col">
       <PublicNav />
 
       <main className="flex-1">
-        {/* SECTION 1: HERO */}
+        {/* SECTION 1: HERO — Cricketer photo completely unobstructed */}
         <section className="relative overflow-hidden bg-[#F8FAF7] border-b border-[#123D30]/10">
-          {/* Background stadium action photo on right blending into soft white */}
           <div
             aria-hidden="true"
-            className="pointer-events-none hidden md:block absolute inset-y-0 right-0 w-[68%] bg-cover bg-center"
+            className="pointer-events-none hidden md:block absolute inset-y-0 right-0 w-[64%] bg-cover bg-top"
             style={{ backgroundImage: "url('/hero-cricket-action.jpg')" }}
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none hidden md:block absolute inset-0 bg-gradient-to-r from-[#F8FAF7] via-[#F8FAF7]/88 to-transparent"
+            className="pointer-events-none hidden md:block absolute inset-0 bg-gradient-to-r from-[#F8FAF7] via-[#F8FAF7]/92 via-38% to-transparent to-62%"
           />
 
-          <div className="relative mx-auto max-w-7xl px-4 sm:px-6 py-10 sm:py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-6 space-y-6">
+          <div className="relative mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-20 lg:py-24">
+            <div className="max-w-xl space-y-6">
               <div className="inline-flex items-center gap-2 rounded-full bg-[#E8EFEA] border border-[#087A50]/20 px-3 py-1 text-xs font-semibold text-[#123D30]">
                 <span className="h-2 w-2 rounded-full bg-[#F47A35] live-dot" />
                 Krikbuzz Live · Feel the Game. Live!
               </div>
 
-              <h1 className="font-display text-4xl sm:text-5xl lg:text-[58px] font-bold tracking-tight leading-[1.03] text-[#123D30]">
+              <h1 className="font-display text-4xl sm:text-5xl lg:text-[60px] font-bold tracking-tight leading-[1.03] text-[#123D30]">
                 Every Ball.
                 <br />
                 Every Moment.
@@ -159,112 +160,89 @@ export default function LandingPage() {
               </p>
 
               <div className="flex flex-wrap items-center gap-3">
-                <Link
-                  href="/matches"
+                <a
+                  href="#matches"
                   className="kb-btn-primary inline-flex items-center gap-2 px-6 text-sm rounded-full shadow-md shadow-[#087A50]/20"
                 >
                   Explore Matches
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
+                </a>
                 <Link
-                  href="/auth"
+                  href={user ? (user.role === 'admin' ? '/admin/dashboard' : '/fan/dashboard') : '/auth'}
                   className="kb-btn-outline-dark inline-flex items-center gap-2 px-6 text-sm rounded-full"
                 >
-                  Get Started
-                </Link>
-              </div>
-            </div>
-
-            {/* Right: Floating realistic match score preview (real backend data only) */}
-            <div className="lg:col-span-6 flex lg:justify-end">
-              <div className="w-full max-w-sm rounded-2xl bg-white/95 backdrop-blur-md border border-[#123D30]/12 shadow-xl shadow-[#081A15]/12 p-5 space-y-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F47A35]/12 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#F47A35]">
-                    <span className="h-2 w-2 rounded-full bg-[#F47A35] live-dot" />
-                    {liveMatch ? 'Live' : 'Match Centre'}
-                  </span>
-                  <span className="rounded-full bg-[#E8EFEA] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#123D30]">
-                    {liveMatch?.simulated ? 'DEMO' : 'Live Feed'}
-                  </span>
-                </div>
-
-                {loading ? (
-                  <div className="space-y-2.5 animate-pulse py-2">
-                    <div className="h-6 w-2/3 rounded bg-[#E8EFEA]" />
-                    <div className="h-6 w-1/2 rounded bg-[#E8EFEA]" />
-                  </div>
-                ) : liveMatch ? (
-                  <>
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <TeamBadge code={liveMatch.teamAShort} size="sm" />
-                          <span className="font-display text-base font-bold text-[#123D30] truncate">
-                            {liveMatch.teamAShort}
-                          </span>
-                        </div>
-                        <span className="tabular-score text-xl font-bold text-[#123D30]">
-                          {liveMatch.currentInnings === 1
-                            ? `${liveMatch.runs}/${liveMatch.wickets}`
-                            : liveMatch.target !== null
-                              ? `${liveMatch.target - 1}`
-                              : '—'}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <TeamBadge code={liveMatch.teamBShort} size="sm" />
-                          <span className="font-display text-base font-bold text-[#123D30] truncate">
-                            {liveMatch.teamBShort}
-                          </span>
-                        </div>
-                        <span className="tabular-score text-xl font-bold text-[#123D30]">
-                          {liveMatch.currentInnings === 2
-                            ? `${liveMatch.runs}/${liveMatch.wickets}`
-                            : 'Yet to bat'}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="border-t border-[#123D30]/10 pt-2.5 flex items-center justify-between gap-2 text-xs text-[#202923]/75">
-                      <span className="truncate font-medium">
-                        {liveMatch.summaryText || `${liveMatch.overs} ov · RR ${liveMatch.runRate.toFixed(2)}`}
-                      </span>
-                      <span className="tabular-score font-semibold text-[#087A50] shrink-0">
-                        ({liveMatch.overs} ov)
-                      </span>
-                    </div>
-                  </>
-                ) : (
-                  <p className="text-sm text-[#202923]/75 py-2">
-                    Open Matches to view live simulated and cached real fixtures.
-                  </p>
-                )}
-
-                <Link
-                  href={liveMatch ? `/match/${liveMatch.id}` : '/matches'}
-                  className="kb-btn-primary flex w-full items-center justify-center gap-1.5 text-xs rounded-xl min-h-[40px]"
-                >
-                  Open Live Match Centre
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  {user ? 'Open App' : 'Get Started'}
                 </Link>
               </div>
             </div>
           </div>
 
-          {/* Mobile action image */}
-          <div className="md:hidden relative h-44 w-full overflow-hidden border-t border-[#123D30]/10">
+          {/* Mobile hero action photo (completely unobstructed) */}
+          <div className="md:hidden relative h-56 w-full overflow-hidden border-t border-[#123D30]/10">
             <img
               src="/hero-cricket-action.jpg"
               alt="Cricket batsman playing a lofted shot in stadium"
-              className="h-full w-full object-cover object-right"
+              className="h-full w-full object-cover object-top"
             />
           </div>
         </section>
 
+        {/* LIVE SCORE PREVIEW STRIP (neatly BELOW hero — never overlaps the cricketer!) */}
+        <section aria-label="Live match preview" className="bg-[#E8EFEA]/65 border-b border-[#123D30]/10">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 py-5">
+            <div className="rounded-2xl bg-white border border-[#123D30]/12 shadow-sm p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F47A35] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
+                  <span className="h-2 w-2 rounded-full bg-white live-dot" />
+                  {liveMatch ? 'Live Now' : 'Match Centre'}
+                </span>
+                <span className="rounded-full bg-[#E8EFEA] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#123D30]">
+                  {liveMatch?.simulated ? 'DEMO' : 'Live Feed'}
+                </span>
+                {liveMatch && (
+                  <span className="text-xs text-[#202923]/65 hidden sm:inline">
+                    {liveMatch.venue}
+                  </span>
+                )}
+              </div>
+
+              {loading ? (
+                <div className="h-8 w-56 rounded-lg bg-[#E8EFEA] animate-pulse" />
+              ) : liveMatch ? (
+                <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+                  <div className="flex items-center gap-2.5">
+                    <TeamBadge code={liveMatch.teamAShort} size="sm" />
+                    <span className="font-display text-base font-bold text-[#123D30]">
+                      {liveMatch.teamAShort} vs {liveMatch.teamBShort}
+                    </span>
+                    <TeamBadge code={liveMatch.teamBShort} size="sm" />
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="tabular-score text-2xl font-bold text-[#123D30]">
+                      {liveMatch.runs}/{liveMatch.wickets}
+                    </span>
+                    <span className="tabular-score text-xs font-semibold text-[#087A50]">
+                      ({liveMatch.overs} ov · RR {liveMatch.runRate.toFixed(2)})
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-[#202923]/75">Sign in to view ongoing live matches.</p>
+              )}
+
+              <Link
+                href={appTarget(liveMatch ? `/match/${liveMatch.id}` : '/fan/dashboard')}
+                className="kb-btn-primary inline-flex items-center justify-center gap-1.5 px-5 text-xs rounded-full min-h-[40px] shrink-0"
+              >
+                {user ? 'Open Live Match' : 'Sign in to Follow Live'}
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </section>
+
         {/* SECTION 2: FEATURED MATCHES */}
-        <section id="matches" className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16 space-y-6">
+        <section id="matches" className="scroll-mt-20 mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16 space-y-6">
           <div className="text-center max-w-2xl mx-auto space-y-1.5">
             <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#123D30]">
               The Game Never Stops.
@@ -283,8 +261,8 @@ export default function LandingPage() {
           ) : featuredCards.length === 0 ? (
             <div className="kb-mist-card p-8 text-center text-sm text-[#202923]/75">
               No matches scheduled right now.{' '}
-              <Link href="/matches" className="font-semibold text-[#087A50] underline">
-                Browse Real Feeds
+              <Link href="/auth" className="font-semibold text-[#087A50] underline">
+                Sign in to explore live feeds
               </Link>
             </div>
           ) : (
@@ -347,32 +325,21 @@ export default function LandingPage() {
                   </div>
 
                   <Link
-                    href={`/match/${m.id}`}
+                    href={appTarget(`/match/${m.id}`)}
                     className="kb-btn-primary inline-flex items-center justify-center gap-1.5 text-xs rounded-full min-h-[38px]"
                   >
-                    {m.status === 'completed' ? 'View Details' : 'View Match'}
+                    {user ? (m.status === 'completed' ? 'View Details' : 'View Match') : 'Sign in to View Match'}
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 </article>
               ))}
             </div>
           )}
-
-          <div className="text-center">
-            <Link
-              href="/matches"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#087A50] hover:underline"
-            >
-              See all simulated &amp; real CricketData.org matches
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
         </section>
 
         {/* SECTION 3 & 4: FEATURES + ASK THE MATCH */}
-        <section id="features" className="bg-[#FFFFFF] border-y border-[#123D30]/10">
+        <section id="features" className="scroll-mt-20 bg-[#FFFFFF] border-y border-[#123D30]/10">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left: Features grid */}
             <div className="lg:col-span-7 space-y-5">
               <div className="space-y-1.5">
                 <h2 className="font-display text-3xl font-bold text-[#123D30]">
@@ -404,7 +371,6 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Right: Ask the Match interactive preview */}
             <div className="lg:col-span-5 kb-mist-card p-6 space-y-4">
               <div className="space-y-1.5">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#087A50]/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#087A50]">
@@ -450,23 +416,23 @@ export default function LandingPage() {
               )}
 
               <Link
-                href="/match/demo?tab=ask"
+                href={appTarget('/match/demo?tab=ask')}
                 className="kb-btn-primary inline-flex items-center gap-1.5 px-5 text-xs rounded-full min-h-[40px]"
               >
-                Explore Ask the Match
+                {user ? 'Open Voice Ask the Match' : 'Sign in for Full Match AI'}
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
           </div>
         </section>
 
-        {/* SECTION 5: FAN COMPETITION (Deep Green Full-Width Band) */}
-        <section className="relative overflow-hidden bg-[#123D30] text-[#F8FAF7]">
+        {/* SECTION 5: PREDICTIONS & LEADERBOARD (Deep Green Full-Width Band) */}
+        <section id="predictions" className="scroll-mt-20 relative overflow-hidden bg-[#123D30] text-[#F8FAF7]">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-6 space-y-5">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F47A35]/20 border border-[#F47A35]/40 px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#F47A35]">
                 <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
-                Fan Competition
+                Fan Predictions
               </span>
               <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight">
                 Don&apos;t Just Watch. Compete.
@@ -478,22 +444,22 @@ export default function LandingPage() {
 
               <div className="flex flex-wrap gap-3">
                 <Link
-                  href="/predictions"
+                  href={appTarget('/predictions')}
                   className="kb-btn-tangerine inline-flex items-center gap-2 px-6 text-sm rounded-full"
                 >
-                  Join Predictions
+                  {user ? 'Join Predictions' : 'Sign in to Predict'}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
-                <Link
-                  href="/leaderboard"
+                <a
+                  href="#leaderboard"
                   className="kb-btn-secondary inline-flex items-center gap-2 px-6 text-sm rounded-full"
                 >
                   View Leaderboard
-                </Link>
+                </a>
               </div>
             </div>
 
-            <div className="lg:col-span-6 space-y-3">
+            <div id="leaderboard" className="scroll-mt-24 lg:col-span-6 space-y-3">
               <div className="rounded-2xl overflow-hidden border border-white/10 bg-[#081A15]/75">
                 <img
                   src="/compete-trophy.jpg"
@@ -531,30 +497,36 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* SECTION 6: COMMUNITY */}
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16">
+        {/* SECTION 6: ABOUT & COMMUNITY */}
+        <section id="about" className="scroll-mt-20 mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16">
           <div className="kb-mist-card p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <div className="lg:col-span-8 space-y-3">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#087A50]">
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                Moderated Fan Community
+                About Krikbuzz Live · Community
               </span>
               <h2 className="font-display text-3xl font-bold text-[#123D30]">
                 Cricket Is Better Together.
               </h2>
               <p className="text-sm sm:text-base text-[#202923]/75 max-w-2xl">
-                Jump into match-specific live chat rooms built for real cricket banter — safe
-                plain-text rendering, sliding-window rate limits (5 msgs / 10s), automated
-                moderation, and admin oversight.
+                Krikbuzz Live is a cricket-first digital match centre built for fans and match
+                operators. Sign in to unlock live WebSocket commentary, offline scorecards,
+                moderated fan chat (5 msgs / 10s rate limit), voice AI Q&amp;A, and predictions.
               </p>
             </div>
-            <div className="lg:col-span-4 flex lg:justify-end">
+            <div className="lg:col-span-4 flex flex-wrap lg:justify-end gap-2.5">
               <Link
-                href="/match/demo?tab=chat"
+                href={appTarget('/fan/dashboard')}
                 className="kb-btn-primary inline-flex items-center gap-2 px-6 text-sm rounded-full"
               >
-                Open Live Chat
+                {user ? 'Open Live Chat' : 'Sign in to Join'}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/about"
+                className="kb-btn-outline-dark inline-flex items-center px-5 text-sm rounded-full"
+              >
+                Learn More
               </Link>
             </div>
           </div>
@@ -577,7 +549,7 @@ export default function LandingPage() {
                 Your Cricket Experience Starts Here.
               </h2>
               <p className="text-sm sm:text-base text-[#A3BBB2]">
-                Follow the game. Understand every moment. Compete with the fans.
+                Sign in as a Fan, create an account, or enter as Admin to unlock the full experience.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3 shrink-0">
@@ -588,12 +560,12 @@ export default function LandingPage() {
                 Get Started
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-              <Link
-                href="/matches"
+              <a
+                href="#matches"
                 className="kb-btn-secondary inline-flex items-center gap-2 px-6 text-sm rounded-full"
               >
-                Explore Matches
-              </Link>
+                Explore Sections
+              </a>
             </div>
           </div>
         </section>

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Sparkles, Trophy } from 'lucide-react';
+import { AuthGate } from '@/components/AuthGate';
 import { TopHeader } from '@/components/TopHeader';
 import { LeaderboardPanel } from '@/components/LeaderboardPanel';
 import { api } from '@/lib/api';
@@ -37,6 +38,7 @@ export default function LeaderboardPage() {
   const myRow = user ? entries.find((e) => e.userId === user.id) : undefined;
 
   return (
+    <AuthGate>
     <div className="kb-app-bg min-h-screen flex flex-col pb-24 md:pb-10">
       <TopHeader />
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 space-y-5">
@@ -98,5 +100,6 @@ export default function LeaderboardPage() {
         )}
       </main>
     </div>
+    </AuthGate>
   );
 }

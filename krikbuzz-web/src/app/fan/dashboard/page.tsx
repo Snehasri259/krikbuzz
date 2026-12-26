@@ -14,6 +14,7 @@ import {
   Trophy,
   Zap
 } from 'lucide-react';
+import { AuthGate } from '@/components/AuthGate';
 import { TopHeader } from '@/components/TopHeader';
 import { TeamBadge } from '@/components/TeamBadge';
 import { api } from '@/lib/api';
@@ -82,6 +83,7 @@ export default function FanDashboardPage() {
   ];
 
   return (
+    <AuthGate>
     <div className="kb-app-bg min-h-screen flex flex-col pb-24 md:pb-10">
       <TopHeader />
 
@@ -360,5 +362,6 @@ export default function FanDashboardPage() {
         </div>
       </main>
     </div>
+    </AuthGate>
   );
 }

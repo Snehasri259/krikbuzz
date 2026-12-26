@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Bell, BellOff, Megaphone, Radio, Zap } from 'lucide-react';
+import { AuthGate } from '@/components/AuthGate';
 import { TopHeader } from '@/components/TopHeader';
 import { api } from '@/lib/api';
 import { AppNotification } from '@/lib/types';
@@ -33,6 +34,7 @@ export default function NotificationsPage() {
   }
 
   return (
+    <AuthGate>
     <div className="kb-app-bg min-h-screen flex flex-col pb-24 md:pb-10">
       <TopHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 space-y-5">
@@ -132,5 +134,6 @@ export default function NotificationsPage() {
         )}
       </main>
     </div>
+    </AuthGate>
   );
 }

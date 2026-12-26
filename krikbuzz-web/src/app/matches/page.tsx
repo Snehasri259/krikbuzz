@@ -13,6 +13,7 @@ import {
   Sparkles,
   X
 } from 'lucide-react';
+import { AuthGate } from '@/components/AuthGate';
 import { TopHeader } from '@/components/TopHeader';
 import { TeamBadge } from '@/components/TeamBadge';
 import { api } from '@/lib/api';
@@ -144,6 +145,7 @@ export default function MatchesPage() {
   });
 
   return (
+    <AuthGate>
     <div className="kb-app-bg min-h-screen flex flex-col pb-24 md:pb-10">
       <TopHeader />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 space-y-6">
@@ -561,5 +563,6 @@ export default function MatchesPage() {
         )}
       </main>
     </div>
+    </AuthGate>
   );
 }

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Sparkles, Trophy } from 'lucide-react';
+import { AuthGate } from '@/components/AuthGate';
 import { TopHeader } from '@/components/TopHeader';
 import { PredictPanel } from '@/components/PredictPanel';
 import { api } from '@/lib/api';
@@ -42,6 +43,7 @@ export default function PredictionsPage() {
   const exactHits = myPreds.filter((p) => p.exactHit).length;
 
   return (
+    <AuthGate>
     <div className="kb-app-bg min-h-screen flex flex-col pb-24 md:pb-10">
       <TopHeader />
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 space-y-6">
@@ -100,5 +102,6 @@ export default function PredictionsPage() {
         )}
       </main>
     </div>
+    </AuthGate>
   );
 }

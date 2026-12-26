@@ -1,29 +1,27 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { ArrowRight, Menu, Shield, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 
 const NAV_LINKS = [
-  { href: '/', label: 'Home' },
-  { href: '/matches', label: 'Matches' },
+  { href: '/#top', label: 'Home' },
+  { href: '/#matches', label: 'Matches' },
   { href: '/#features', label: 'Features' },
-  { href: '/predictions', label: 'Predictions' },
-  { href: '/leaderboard', label: 'Leaderboard' },
-  { href: '/about', label: 'About' }
+  { href: '/#predictions', label: 'Predictions' },
+  { href: '/#leaderboard', label: 'Leaderboard' },
+  { href: '/#about', label: 'About' }
 ];
 
 export function PublicNav() {
-  const pathname = usePathname();
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#123D30]/10 bg-[#F8FAF7]/95 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link href="/" className="flex items-center shrink-0" aria-label="Krikbuzz Live home">
+        <Link href="/#top" className="flex items-center shrink-0" aria-label="Krikbuzz Live home">
           <img
             src="/krikbuzz-logo-light.svg"
             alt="Krikbuzz Live"
@@ -31,26 +29,16 @@ export function PublicNav() {
           />
         </Link>
 
-        <nav className="hidden lg:flex items-center gap-1" aria-label="Primary navigation">
-          {NAV_LINKS.map((link) => {
-            const active = link.href === '/' ? pathname === '/' : pathname === link.href;
-            return (
-              <Link
-                key={link.label}
-                href={link.href}
-                className={`relative px-3.5 py-2 text-sm font-medium transition-colors rounded-lg ${
-                  active
-                    ? 'text-[#087A50] font-semibold'
-                    : 'text-[#202923]/80 hover:text-[#087A50] hover:bg-[#E8EFEA]/70'
-                }`}
-              >
-                {link.label}
-                {active && (
-                  <span className="absolute bottom-0.5 left-3.5 right-3.5 h-0.5 rounded-full bg-[#087A50]" />
-                )}
-              </Link>
-            );
-          })}
+        <nav className="hidden lg:flex items-center gap-1" aria-label="Landing page sections">
+          {NAV_LINKS.map((link) => (
+            <a
+              key={link.label}
+              href={link.href}
+              className="px-3.5 py-2 text-sm font-medium text-[#202923]/80 hover:text-[#087A50] hover:bg-[#E8EFEA]/70 transition-colors rounded-lg"
+            >
+              {link.label}
+            </a>
+          ))}
         </nav>
 
         <div className="hidden sm:flex items-center gap-2.5 shrink-0">
@@ -105,16 +93,16 @@ export function PublicNav() {
 
       {open && (
         <div className="lg:hidden border-t border-[#123D30]/10 bg-[#F8FAF7] px-4 py-4 space-y-3">
-          <nav className="grid grid-cols-2 gap-1.5" aria-label="Mobile navigation">
+          <nav className="grid grid-cols-2 gap-1.5" aria-label="Mobile landing navigation">
             {NAV_LINKS.map((link) => (
-              <Link
+              <a
                 key={link.label}
                 href={link.href}
                 onClick={() => setOpen(false)}
                 className="rounded-xl px-3 py-2.5 text-sm font-medium text-[#202923] hover:bg-[#E8EFEA]"
               >
                 {link.label}
-              </Link>
+              </a>
             ))}
           </nav>
           <div className="flex flex-col gap-2 pt-2 border-t border-[#123D30]/10">

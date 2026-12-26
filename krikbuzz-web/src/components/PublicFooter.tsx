@@ -19,11 +19,11 @@ export function PublicFooter() {
           <div className="md:col-span-2 space-y-2.5 text-sm">
             <h3 className="font-display font-bold text-[#F8FAF7]">Explore</h3>
             <ul className="space-y-1.5 text-[#A3BBB2]">
-              <li><Link href="/" className="hover:text-[#F8FAF7]">Home</Link></li>
-              <li><Link href="/matches" className="hover:text-[#F8FAF7]">Matches</Link></li>
-              <li><Link href="/#features" className="hover:text-[#F8FAF7]">Features</Link></li>
-              <li><Link href="/predictions" className="hover:text-[#F8FAF7]">Predictions</Link></li>
-              <li><Link href="/leaderboard" className="hover:text-[#F8FAF7]">Leaderboard</Link></li>
+              <li><a href="/#top" className="hover:text-[#F8FAF7]">Home</a></li>
+              <li><a href="/#matches" className="hover:text-[#F8FAF7]">Matches</a></li>
+              <li><a href="/#features" className="hover:text-[#F8FAF7]">Features</a></li>
+              <li><a href="/#predictions" className="hover:text-[#F8FAF7]">Predictions</a></li>
+              <li><a href="/#leaderboard" className="hover:text-[#F8FAF7]">Leaderboard</a></li>
             </ul>
           </div>
 

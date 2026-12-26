@@ -11,8 +11,8 @@ export function BottomNav() {
   const pathname = usePathname();
   const { user } = useAuth();
 
-  // Hide bottom app nav on landing page, auth flows, info pages, and admin control centre
-  if (pathname === '/' || HIDDEN_PREFIXES.some((p) => pathname.startsWith(p))) {
+  // Hide bottom app nav when signed out, or on landing/auth/info/admin screens
+  if (!user || pathname === '/' || HIDDEN_PREFIXES.some((p) => pathname.startsWith(p))) {
     return null;
   }
 
