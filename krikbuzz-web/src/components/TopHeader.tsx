@@ -14,7 +14,8 @@ export function TopHeader() {
     { href: '/matches', label: 'Matches' },
     { href: '/predictions', label: 'Predictions' },
     { href: '/leaderboard', label: 'Leaderboard' },
-    { href: '/match/demo', label: 'Live Demo' }
+    { href: '/match/demo?tab=chat', label: 'Fan Chat' },
+    { href: '/match/demo?tab=ask', label: 'Ask AI' }
   ];
 
   return (
@@ -28,15 +29,20 @@ export function TopHeader() {
           />
         </Link>
 
-        <nav className="hidden md:flex items-center gap-1" aria-label="App navigation">
+        <nav className="hidden lg:flex items-center gap-1" aria-label="App navigation">
           {links.map((link) => {
+            const baseHref = link.href.split('?')[0];
             const active =
-              link.href === '/' ? pathname === '/' : pathname.startsWith(link.href);
+              link.href === '/'
+                ? pathname === '/'
+                : link.href.includes('?tab=')
+                  ? false
+                  : pathname.startsWith(baseHref);
             return (
               <Link
                 key={link.label}
                 href={link.href}
-                className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors min-h-[40px] flex items-center ${
+                className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors min-h-[40px] flex items-center whitespace-nowrap ${
                   active
                     ? 'bg-[#087A50]/25 text-[#F8FAF7] border border-[#087A50]/50'
                     : 'text-[#A3BBB2] hover:text-[#F8FAF7] hover:bg-white/5'

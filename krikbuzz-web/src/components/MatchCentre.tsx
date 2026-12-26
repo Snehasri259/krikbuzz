@@ -17,6 +17,7 @@ import {
 import { api, getWsUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { loadOfflineSnapshot, saveOfflineSnapshot } from '@/lib/offlineCache';
+import { showSystemNotification, unlockAlertAudio } from '@/lib/sound';
 import {
   BallEvent,
   ChatMessage,
@@ -88,30 +89,25 @@ export function MatchCentre({
   }, []);
 
   const triggerWicketNotification = useCallback((title: string, body: string) => {
-    if (typeof window === 'undefined' || !('Notification' in window)) return;
-    if (Notification.permission !== 'granted') return;
-    try {
-      if (navigator.serviceWorker?.controller) {
-        navigator.serviceWorker.ready
-          .then((reg) => reg.showNotification(title, { body, icon: '/icon-192.png', tag: `kb-${matchId}` }))
-          .catch(() => new Notification(title, { body, icon: '/icon-192.png' }));
-      } else {
-        new Notification(title, { body, icon: '/icon-192.png' });
-      }
-    } catch {
-      // Ignore notification API errors
-    }
+    showSystemNotification(title, body, `kb-${matchId}`, true);
   }, [matchId]);
 
   const toggleWicketAlerts = useCallback(async () => {
+    unlockAlertAudio();
     if (typeof window === 'undefined' || !('Notification' in window)) return;
     if (Notification.permission === 'default') {
       const res = await Notification.requestPermission();
       setAlertPerm(res);
+      if (res === 'granted') {
+        showSystemNotification('Krikbuzz Alerts Active', 'You will hear a chime and get alerts on live wickets.', `kb-test-${matchId}`, true);
+      }
     } else {
       setAlertPerm(Notification.permission);
+      if (Notification.permission === 'granted') {
+        showSystemNotification('Krikbuzz Alert Test', 'Sound & wicket alerts are working.', `kb-test-${matchId}`, true);
+      }
     }
-  }, []);
+  }, [matchId]);
 
   const loadSnapshot = useCallback(async () => {
     try {
@@ -485,10 +481,10 @@ export function MatchCentre({
         </div>
       )}
 
-      {/* Sticky Scoreboard (visible without scrolling on mobile 360px+) */}
+      {/* Sticky Scoreboard (compact on mobile 360px+ so Chat & Ask AI have plenty of room!) */}
       <section
         aria-label="Live scoreboard"
-        className="sticky top-16 z-30 kb-card border-[#087A50]/45 bg-[#123D30]/95 backdrop-blur-md p-3.5 sm:p-5 shadow-xl shadow-black/40"
+        className="md:sticky md:top-16 z-30 kb-card border-[#087A50]/45 bg-[#123D30]/95 backdrop-blur-md p-3 sm:p-5 shadow-xl shadow-black/40"
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">

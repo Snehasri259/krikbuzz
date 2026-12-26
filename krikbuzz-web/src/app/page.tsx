@@ -177,12 +177,12 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Mobile hero action photo (completely unobstructed) */}
-          <div className="md:hidden relative h-56 w-full overflow-hidden border-t border-[#123D30]/10">
+          {/* Mobile hero action photo — cropped right onto the cricketer with zero empty white strip */}
+          <div className="md:hidden relative h-72 w-full overflow-hidden border-t border-[#123D30]/10 bg-[#123D30]">
             <img
               src="/hero-cricket-action.jpg"
               alt="Cricket batsman playing a lofted shot in stadium"
-              className="h-full w-full object-cover object-top"
+              className="h-full w-full object-cover object-[88%_18%] scale-125 origin-[88%_20%]"
             />
           </div>
         </section>

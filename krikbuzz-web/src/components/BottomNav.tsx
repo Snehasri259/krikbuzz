@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CalendarDays, Home, Menu, Sparkles, Trophy } from 'lucide-react';
+import { Bot, CalendarDays, Home, Menu, MessageSquare } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 
 const HIDDEN_PREFIXES = ['/auth', '/login', '/signup', '/admin', '/about', '/contact', '/privacy', '/terms'];
@@ -16,7 +16,7 @@ export function BottomNav() {
     return null;
   }
 
-  const homeHref = user?.role === 'fan' ? '/fan/dashboard' : user?.role === 'admin' ? '/admin/dashboard' : '/matches';
+  const homeHref = user.role === 'admin' ? '/admin/dashboard' : '/fan/dashboard';
 
   const leftItems = [
     { href: homeHref, label: 'Home', icon: Home, match: (p: string) => p.startsWith('/fan/dashboard') },
@@ -24,31 +24,34 @@ export function BottomNav() {
       href: '/matches',
       label: 'Matches',
       icon: CalendarDays,
-      match: (p: string) => p.startsWith('/matches') || p.startsWith('/match/')
+      match: (p: string) => p.startsWith('/matches')
     }
   ];
 
   const rightItems = [
     {
-      href: '/leaderboard',
-      label: 'Leaderboard',
-      icon: Trophy,
-      match: (p: string) => p.startsWith('/leaderboard')
+      href: '/match/demo?tab=chat',
+      label: 'Chat',
+      icon: MessageSquare,
+      match: () => false
     },
     {
       href: '/more',
       label: 'More',
       icon: Menu,
-      match: (p: string) => p.startsWith('/more') || p.startsWith('/profile') || p.startsWith('/notifications')
+      match: (p: string) =>
+        p.startsWith('/more') ||
+        p.startsWith('/profile') ||
+        p.startsWith('/notifications') ||
+        p.startsWith('/predictions') ||
+        p.startsWith('/leaderboard')
     }
   ];
-
-  const predictActive = pathname.startsWith('/predictions');
 
   return (
     <nav
       aria-label="Mobile fan navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-[#081A15]/95 backdrop-blur-lg"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-[#081A15]/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)]"
     >
       <div className="grid grid-cols-5 items-end pb-1">
         {leftItems.map((item) => {
@@ -68,24 +71,16 @@ export function BottomNav() {
           );
         })}
 
-        {/* Elevated Center Tangerine Action Button — Predictions */}
+        {/* Elevated Center Tangerine Action Button — Ask AI */}
         <Link
-          href="/predictions"
-          aria-label="Predictions"
+          href="/match/demo?tab=ask"
+          aria-label="Ask AI"
           className="flex flex-col items-center justify-center pb-1.5 -mt-4"
         >
-          <span
-            className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition-transform active:scale-95 ${
-              predictActive
-                ? 'bg-[#087A50] ring-2 ring-[#F47A35] text-white'
-                : 'bg-[#F47A35] text-white ring-4 ring-[#081A15]'
-            }`}
-          >
-            <Sparkles className="h-5 w-5" aria-hidden="true" />
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#F47A35] text-white ring-4 ring-[#081A15] shadow-lg transition-transform active:scale-95">
+            <Bot className="h-5 w-5" aria-hidden="true" />
           </span>
-          <span className={`mt-0.5 text-[10px] font-semibold ${predictActive ? 'text-[#F47A35]' : 'text-[#A3BBB2]'}`}>
-            Predict
-          </span>
+          <span className="mt-0.5 text-[10px] font-semibold text-[#F47A35]">Ask AI</span>
         </Link>
 
         {rightItems.map((item) => {

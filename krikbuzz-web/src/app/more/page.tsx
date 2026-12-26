@@ -11,6 +11,8 @@ import {
   LogOut,
   MessageSquare,
   Shield,
+  Sparkles,
+  Trophy,
   User
 } from 'lucide-react';
 import { AuthGate } from '@/components/AuthGate';
@@ -22,10 +24,12 @@ export default function MorePage() {
   const { user, logout } = useAuth();
 
   const items = [
-    { href: '/match/demo?tab=ask', label: 'Ask the Match AI', desc: 'Grounded stats Q&A', icon: Bot },
+    { href: '/predictions', label: 'Predictions', desc: 'Predict next-over runs & earn points', icon: Trophy },
+    { href: '/leaderboard', label: 'Leaderboard', desc: 'Global & match fan rankings', icon: Sparkles },
+    { href: '/match/demo?tab=ask', label: 'Ask the Match AI', desc: 'Voice & text grounded stats Q&A', icon: Bot },
     { href: '/match/demo?tab=chat', label: 'Live Fan Chat', desc: 'Match-specific moderated rooms', icon: MessageSquare },
     { href: '/matches', label: 'Real Feeds (Beta)', desc: 'Cached CricketData.org live matches', icon: Globe },
-    { href: '/notifications', label: 'Notifications & Alerts', desc: 'Wickets, boundaries & announcements', icon: Bell },
+    { href: '/notifications', label: 'Notifications & Sound', desc: 'Wickets, test chime & announcements', icon: Bell },
     { href: '/profile', label: 'Profile & Settings', desc: 'Account, password & pick history', icon: User },
     { href: '/about', label: 'About Krikbuzz Live', desc: 'Mission & architecture', icon: Info },
     { href: '/terms', label: 'Terms & Privacy', desc: 'Policies & simulated data note', icon: FileText }

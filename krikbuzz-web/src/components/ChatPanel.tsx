@@ -104,21 +104,21 @@ export function ChatPanel({
                 {error}
               </div>
             )}
-            <div className="flex gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <label htmlFor="chat-input" className="sr-only">Chat message</label>
               <input
                 id="chat-input"
                 type="text"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Write a message (plain text only)..."
+                placeholder="Write a message..."
                 maxLength={280}
-                className="min-h-[44px] flex-1 rounded-xl border border-white/15 bg-[#081A15] px-3.5 text-sm text-[#F8FAF7] placeholder:text-[#A3BBB2]/65 focus:border-[#087A50]"
+                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-white/15 bg-[#081A15] px-3 text-sm text-[#F8FAF7] placeholder:text-[#A3BBB2]/65 focus:border-[#087A50]"
               />
               <button
                 type="submit"
                 disabled={sending || !text.trim()}
-                className="kb-btn-primary inline-flex items-center justify-center gap-1.5 px-4 text-sm disabled:opacity-50"
+                className="kb-btn-primary inline-flex h-[44px] shrink-0 items-center justify-center gap-1.5 px-3.5 sm:px-4 text-sm disabled:opacity-50"
                 aria-label="Send message"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
