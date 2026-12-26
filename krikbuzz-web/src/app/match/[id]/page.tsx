@@ -13,7 +13,7 @@ export default async function MatchPage({
   const { tab } = await searchParams;
   return (
     <AuthGate>
-      <div className="kb-app-bg min-h-screen flex flex-col pb-24 md:pb-10">
+      <div className="kb-app-bg min-h-screen flex flex-col pb-28 lg:pb-10">
         <TopHeader />
         <MatchCentre matchId={id} initialTab={tab ?? 'feed'} />
       </div>

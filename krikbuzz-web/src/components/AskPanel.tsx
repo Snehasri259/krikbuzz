@@ -163,7 +163,7 @@ export function AskPanel({ matchId }: { matchId: string }) {
             Verified answers computed directly from stored deliveries — type or ask by voice.
           </p>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setSpeakAnswers((v) => !v)}

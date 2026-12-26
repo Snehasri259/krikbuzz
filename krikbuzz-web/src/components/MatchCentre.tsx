@@ -42,7 +42,7 @@ const TABS: Array<{ id: TabId; label: string; icon: typeof Activity }> = [
   { id: 'predict', label: 'Predict', icon: Sparkles },
   { id: 'leaderboard', label: 'Leaderboard', icon: Trophy },
   { id: 'chat', label: 'Chat', icon: MessageSquare },
-  { id: 'ask', label: 'Ask', icon: Bot }
+  { id: 'ask', label: 'Ask AI', icon: Bot }
 ];
 
 export function MatchCentre({
@@ -455,7 +455,7 @@ export function MatchCentre({
   );
 
   return (
-    <main className="mx-auto max-w-7xl px-3 sm:px-4 pt-3 pb-6 space-y-4">
+    <main className="mx-auto w-full min-w-0 max-w-7xl px-3 sm:px-4 pt-3 pb-6 space-y-4">
       {/* Screen-reader live region for wickets & over totals */}
       <div className="sr-only" aria-live="assertive" aria-atomic="true">
         {announcement}
@@ -481,10 +481,10 @@ export function MatchCentre({
         </div>
       )}
 
-      {/* Sticky Scoreboard (compact on mobile 360px+ so Chat & Ask AI have plenty of room!) */}
+      {/* Scoreboard — non-sticky on mobile/tablet & compact on desktop so it NEVER covers Chat or Ask AI */}
       <section
         aria-label="Live scoreboard"
-        className="md:sticky md:top-16 z-30 kb-card border-[#087A50]/45 bg-[#123D30]/95 backdrop-blur-md p-3 sm:p-5 shadow-xl shadow-black/40"
+        className="kb-card border-[#087A50]/45 bg-[#123D30] p-3 sm:p-5 shadow-lg shadow-black/30"
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
@@ -604,11 +604,11 @@ export function MatchCentre({
         </div>
       </section>
 
-      {/* Tabs bar */}
+      {/* Tabs bar — 3x2 grid on mobile so ALL 6 tabs (including Chat & Ask) are always visible */}
       <div
         role="tablist"
         aria-label="Match centre sections"
-        className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"
+        className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5"
       >
         {TABS.map((t) => {
           const Icon = t.icon;
@@ -620,14 +620,14 @@ export function MatchCentre({
               role="tab"
               aria-selected={active}
               onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap min-h-[42px] transition-colors shrink-0 ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl sm:rounded-full px-2.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap min-h-[42px] transition-colors ${
                 active
-                  ? 'bg-[#087A50] text-[#F8FAF7]'
+                  ? 'bg-[#087A50] text-[#F8FAF7] ring-1 ring-[#2BC48A]/50'
                   : 'bg-[#0F2B22] text-[#A3BBB2] border border-white/10 hover:text-[#F8FAF7]'
               }`}
             >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              {t.label}
+              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">{t.label}</span>
             </button>
           );
         })}
@@ -658,49 +658,25 @@ export function MatchCentre({
         </section>
       )}
 
+      {/* Single-instance responsive layout: NEVER duplicates Chat/Ask DOM or loses input on resize! */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-7 space-y-4">
+        <div
+          className={`min-w-0 lg:col-span-7 space-y-4 ${
+            tab === 'feed' || tab === 'scorecard' ? 'block' : 'hidden lg:block'
+          }`}
+        >
           {tab === 'scorecard' ? (
             <ScorecardView scorecards={snapshot.scorecards} offlineSavedAt={offlineSavedAt} />
           ) : (
-            <>
-              {/* On mobile, hide feed when another tab is selected; on desktop keep feed visible in left column */}
-              <div className={tab === 'feed' ? 'block' : 'hidden lg:block'}>
-                {renderFeedList()}
-              </div>
-              {tab !== 'feed' && (
-                <div className="lg:hidden">
-                  {tab === 'predict' && (
-                    <PredictPanel
-                      matchId={matchId}
-                      windowInfo={snapshot.predictionWindow}
-                      myPredictions={myPredictions}
-                      onPredictionCreated={(p) => setMyPredictions((prev) => [p, ...prev])}
-                    />
-                  )}
-                  {tab === 'leaderboard' && (
-                    <LeaderboardPanel entries={leaderboard} currentUserId={user?.id} />
-                  )}
-                  {tab === 'chat' && (
-                    <ChatPanel
-                      matchId={matchId}
-                      messages={chatMessages}
-                      onMessageSent={(m) =>
-                        setChatMessages((prev) =>
-                          prev.some((x) => x.id === m.id) ? prev : [...prev, m]
-                        )
-                      }
-                    />
-                  )}
-                  {tab === 'ask' && <AskPanel matchId={matchId} />}
-                </div>
-              )}
-            </>
+            renderFeedList()
           )}
         </div>
 
-        {/* Desktop right column: always interactive side panels */}
-        <aside className="hidden lg:block lg:col-span-5 space-y-4 sticky top-[240px]">
+        <aside
+          className={`min-w-0 lg:col-span-5 space-y-4 ${
+            tab === 'feed' || tab === 'scorecard' ? 'hidden lg:block' : 'block'
+          }`}
+        >
           {(tab === 'feed' || tab === 'predict' || tab === 'scorecard') && (
             <PredictPanel
               matchId={matchId}
