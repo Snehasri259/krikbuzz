@@ -132,6 +132,15 @@ describe('Ask the Match (grounded, anti-hallucination)', () => {
     const batting = answerMatchQuestion('Who is batting right now?', match, balls);
     expect(batting.refused).toBe(false);
     expect(batting.answer).toContain('22/1');
+
+    const firstOver = answerMatchQuestion('What was the score in the first over?', match, balls);
+    expect(firstOver.refused).toBe(true);
+
+    const overFive = answerMatchQuestion('What happened in over 5?', match, balls);
+    expect(overFive.refused).toBe(true);
+
+    const playerRuns = answerMatchQuestion('How many runs did Aarav Kulkarni score?', match, balls);
+    expect(playerRuns.refused).toBe(true);
   });
 });
 

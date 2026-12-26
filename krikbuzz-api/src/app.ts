@@ -228,24 +228,25 @@ export function createApp(deps: AppDependencies) {
     res.json({ leaderboard });
   });
 
-  // Chat (5 accepted messages / 10s -> 429, moderation -> 422 without consuming quota)
-  app.post('/api/matches/:id/chat', requireAuth, async (req, res) => {
-    const body = ChatSchema.parse(req.body);
-    const check = chatRateLimiter.checkLimit(req, res);
-    if (!check.allowed) return;
-
-    const message = await matchService.postChatMessage(
-      {
-        id: req.user!.sub,
-        name: req.user!.name,
-        role: req.user!.role
-      },
-      paramId(req),
-      body.text
-    );
-    chatRateLimiter.record(check.key);
-    res.status(201).json({ message });
-  });
+  // Chat (5 messages / 10s -> 429 atomically, moderation -> 422 refunded on finish)
+  app.post(
+    '/api/matches/:id/chat',
+    requireAuth,
+    chatRateLimiter.middleware,
+    async (req, res) => {
+      const body = ChatSchema.parse(req.body);
+      const message = await matchService.postChatMessage(
+        {
+          id: req.user!.sub,
+          name: req.user!.name,
+          role: req.user!.role
+        },
+        paramId(req),
+        body.text
+      );
+      res.status(201).json({ message });
+    }
+  );
 
   // Ask the Match (grounded, deterministic, zero hallucinated stats)
   app.post('/api/matches/:id/ask', askRateLimiter, async (req, res) => {

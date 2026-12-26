@@ -293,8 +293,17 @@ export class MatchService {
   async getBallsSince(matchId: string, sinceSeq: number) {
     const match = await this.store.getMatchById(matchId);
     if (!match) throw new ServiceError('Match not found.', 404);
-    const balls = await this.store.getBallsSince(matchId, sinceSeq, 1000);
-    return balls.map((b) => serializeBallEvent(b, false));
+    const PAGE_SIZE = 500;
+    let cursor = sinceSeq;
+    const allBalls: Awaited<ReturnType<typeof this.store.getBallsSince>> = [];
+    while (true) {
+      const page = await this.store.getBallsSince(matchId, cursor, PAGE_SIZE);
+      if (page.length === 0) break;
+      allBalls.push(...page);
+      cursor = page[page.length - 1].seq;
+      if (page.length < PAGE_SIZE) break;
+    }
+    return allBalls.map((b) => serializeBallEvent(b, false));
   }
 
   async getSnapshot(matchId: string, userId?: string) {

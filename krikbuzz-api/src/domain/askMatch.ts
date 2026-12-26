@@ -245,6 +245,21 @@ export function answerMatchQuestion(
     };
   }
 
+  // 8b) Refuse unsupported specific-over or individual-player run totals before falling back to team score
+  if (
+    /\b(first|second|third|\d+(?:st|nd|rd|th)?)\s+over\b|\bover\s+\d+\b/.test(q) ||
+    /\bhow many runs did\b/.test(q)
+  ) {
+    return {
+      answer:
+        'I cannot verify that specific over or individual player total with this query format. Try asking about the current score, previous over, top scorer, top bowler, run rate, target/required runs, boundaries, or extras.',
+      grounded: true,
+      refused: true,
+      category: 'refusal',
+      facts: {}
+    };
+  }
+
   // 9) Score / overs / status / general match summary (strictly cricket-specific — no bare "who is")
   if (
     /\b(score|overs|summary|status|what is happening|update|now|current|batting|bowler|striker|who is batting|who is bowling|who is on strike|who is the striker|who is the bowler|who's batting|who's bowling|who's on strike)\b/.test(

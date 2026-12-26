@@ -246,6 +246,20 @@ describe('Krikbuzz Live API & WebSocket contract tests (M1–M6)', () => {
       .set('Authorization', `Bearer ${fanToken}`)
       .send({ text: 'One too many!' });
     expect(blocked.status).toBe(429);
+
+    // Concurrent burst: 8 simultaneous valid messages must yield exactly 5× 201 and 3× 429
+    chatLimiterReset();
+    const burst = await Promise.all(
+      Array.from({ length: 8 }, (_, idx) =>
+        request(baseUrl)
+          .post('/api/matches/demo/chat')
+          .set('Authorization', `Bearer ${fanToken}`)
+          .send({ text: `Concurrent shot #${idx + 1}!` })
+      )
+    );
+    const statuses = burst.map((r) => r.status);
+    expect(statuses.filter((s) => s === 201)).toHaveLength(5);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(3);
   });
 
   it('M6: Ask the Match returns grounded score and refuses unknown questions', async () => {
