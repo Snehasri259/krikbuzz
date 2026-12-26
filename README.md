@@ -134,7 +134,7 @@ git push -u origin main
 > Set your own strong password in production (`ADMIN_EMAIL` / `ADMIN_PASSWORD` env vars). Never use demo passwords on public deployments.
 
 - **Fan account:** Sign up directly at `/signup/fan` (creates `role: "fan"` strictly on the server).
-- **Admin account (seeded automatically from env vars):** Configured via `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `krikbuzz-api/.env` (see [krikbuzz-api/.env.example](krikbuzz-api/.env.example)). Local dev default example: `admin@krikbuzz.local` / value of `ADMIN_PASSWORD`.
+- **Admin account (seeded automatically from env vars):** Configured via `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `krikbuzz-api/.env` (see [krikbuzz-api/.env.example](krikbuzz-api/.env.example)). Local dev default example: `admin@krikbuzz.local` / value of `AdminPass123!`.
 
 ---
 
